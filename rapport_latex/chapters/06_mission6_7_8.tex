@@ -1,0 +1,123 @@
+\chapter[Migration, Well-Architected \& Multi-Cloud (Missions 6--8)]{Plan de migration, Revue Well-Architected et Équivalence Multi-Cloud (Missions 6 à 8)}
+
+\section{Plan de migration par étapes (Mission 6)}
+
+\subsection{Respect des contraintes calendaires (périodes interdites)}
+La direction interdit toute migration durant \textbf{le mois de Ramadan}, \textbf{les périodes de soldes} et \textbf{la clôture comptable de fin de mois} (fenêtre gelée du $J-2$ au $J+2$ de chaque fin de mois). Nous proposons un plan progressif sur \textbf{12~semaines} (soit environ 3~mois) démarrant au début d'une période commerciale calme (hors Ramadan et hors soldes), avec des bascules exécutées exclusivement \textbf{en week-end} (samedi soir / dimanche) entre le 5 et le 25 du mois afin d'éviter la clôture comptable.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+% Grille semaines S1 a S12
+\draw[step=1cm, gray!25, very thin] (0,0) grid (12, 3.6);
+\foreach \w in {1,...,12} {
+    \node[anchor=south, font=\sffamily\scriptsize\bfseries, text=navy] at (\w-0.5, 3.65) {S\w};
+}
+% Labels taches
+\node[anchor=east, align=right] at (-0.15, 3.25) {\textbf{Vague 1 :} Fondations, VPC, VPN \& Dossier CNDP F118};
+\node[anchor=east, align=right] at (-0.15, 2.55) {\textbf{Vague 2 :} Retrait Devis + SaaS (IdP, Mail, Fichiers)};
+\node[anchor=east, align=right] at (-0.15, 1.85) {\textbf{Vague 3 :} Boutique Web, MySQL Multi-AZ \& Serverless};
+\node[anchor=east, align=right] at (-0.15, 1.15) {\textbf{Vague 4 :} Réhébergement ERP + SQL + RDS RemoteApp};
+\node[anchor=east, align=right] at (-0.15, 0.45) {\textbf{Vague 5 :} Décommissionnement local, FinOps \& PRA};
+
+% Barres Gantt
+\fill[tealc!80, rounded corners=2pt] (0.05, 3.05) rectangle (2.95, 3.45);
+\fill[navy!80, rounded corners=2pt] (2.05, 2.35) rectangle (4.95, 2.75);
+\fill[greenc!80, rounded corners=2pt] (4.05, 1.65) rectangle (7.95, 2.05);
+\fill[amberc!85, rounded corners=2pt] (7.05, 0.95) rectangle (10.95, 1.35);
+\fill[slatec!85, rounded corners=2pt] (10.05, 0.25) rectangle (11.95, 0.65);
+
+% Jalons Cloture fin de mois (S4, S8, S12)
+\fill[redc!18] (3.6, 0) rectangle (4.0, 3.6);
+\fill[redc!18] (7.6, 0) rectangle (8.0, 3.6);
+\fill[redc!18] (11.6, 0) rectangle (12.0, 3.6);
+\node[rotate=90, font=\sffamily\tiny\bfseries, text=redc] at (3.8, 1.8) {Gel clôture M1};
+\node[rotate=90, font=\sffamily\tiny\bfseries, text=redc] at (7.8, 1.8) {Gel clôture M2};
+\node[rotate=90, font=\sffamily\tiny\bfseries, text=redc] at (11.8, 1.8) {Gel clôture M3};
+\end{tikzpicture}
+\caption{Calendrier de migration en 5 vagues sur 12 semaines (avec zones de gel fin de mois)}
+\label{fig:gantt_migration}
+\end{figure}
+
+\subsection{Détail des étapes, tests, bascule et retour arrière}
+\begin{itemize}
+    \item \textbf{Vague 1 (Semaines 1--3) --- Fondations Cloud, Réseau \& CNDP} : Déploiement du compte sécurisé (MFA, IAM), du VPC, des sous-réseaux, des 2 tunnels VPN IPSec (Casablanca et Settat), du coffre de secrets et dépôt du dossier \textbf{CNDP (F118)} + DPA.
+    \textit{Tests :} ping et débit VPN, vérification des règles \textit{Deny-All}, audit de configuration. \textit{Bascule / Retour arrière :} aucun impact production (infrastructure parallèle vierge) ; suppression Terraform/IaC en cas d'arrêt.
+    \item \textbf{Vague 2 (Semaines 3--5) --- Retrait Devis \& Migration SaaS (Annuaire, Messagerie, Fichiers)} : Export des anciens devis vers l'ERP et arrêt de \texttt{VM DEVIS}. Synchronisation de l'annuaire vers l'IdP Cloud (MFA activé), migration progressive des 60 boîtes (450~Go) et des 1,2~To de fichiers par lots de services (hors clôture M1).
+    \textit{Tests :} vérification de la complétude des boîtes mail, test des permissions par groupe, réception/envoi externe. \textit{Bascule :} bascule des enregistrements MX DNS le samedi soir. \textit{Retour arrière :} rétablissement de l'ancien enregistrement MX DNS vers \texttt{SRV-VIRT} et réactivation du partage SMB local conservé en lecture seule pendant 15~jours.
+    \item \textbf{Vague 3 (Semaines 5--8) --- Boutique en ligne, MySQL Multi-AZ \& Serverless} : Conteneurisation de la boutique PHP, chargement initial des 60~Go de médias sur Stockage Objet + CDN, mise en place de MySQL Multi-AZ avec réplication depuis \texttt{SRV-WEB}, et tests des fonctions serverless.
+    \textit{Tests :} tests de charge simulant 25\,000 visites/j ($2\times$ le pic historique), parcours de commande complet avec le PSP en mode sandbox, test de bascule d'une AZ MySQL. \textit{Bascule :} dimanche matin (tranche horaire creuse) : mise en maintenance 15~min de \texttt{SRV-WEB}, dump delta final MySQL, bascule DNS/CDN (TTL abaissé à 60~s la veille). \textit{Retour arrière :} remise du TTL DNS vers l'IP fixe de Casablanca (\texttt{SRV-WEB} maintenu chaud pendant 7~jours) et réimport des nouvelles commandes.
+    \item \textbf{Vague 4 (Semaines 8--11) --- Réhébergement ERP, SQL Server \& RDS RemoteApp} : Provisionnement de la VM ERP+SQL et du serveur RDS, déploiement du module «~prix professionnels~», tests avec 5 utilisateurs pilotes (dont 2 à Settat) sur une copie de la base 180~Go.
+    \textit{Tests :} comparaison des temps de réponse à Settat, exécution des traitements de paie/facturation/devis, validation des flux serverless stocks/commandes. \textit{Bascule :} samedi après fermeture (19h) : arrêt de \texttt{SRV-ERP}, sauvegarde complète et transfert du backup SQL vers la VM cloud, publication des raccourcis RemoteApp sur les 45 postes. \textit{Retour arrière :} si blocage critique avant lundi 8h, redémarrage de \texttt{SRV-ERP} sur site (données intactes) et repointage des fonctions serverless vers l'IP locale via VPN.
+    \item \textbf{Vague 5 (Semaines 11--12) --- Stabilisation, PRA \& Décommissionnement} : Exercice réel de restauration (DB + Snapshot + Objet), activation de l'engagement tarifaire 1~an/3~ans, extinction physique des serveurs \texttt{SRV-VIRT}, \texttt{SRV-ERP} et \texttt{SRV-WEB} (conservés éteints 30~jours en secours ultime puis recyclés).
+\end{itemize}
+
+\subsection{Analyse et maîtrise des risques de migration}
+\begin{table}[htbp]
+\centering
+\caption{Registre des principaux risques de la migration et plans de mitigation}
+\label{tab:risques}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{L{3.5cm} C{1.7cm} C{1.5cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Risque identifié} & \color{white}\textbf{Probabilité} & \color{white}\textbf{Impact} & \color{white}\textbf{Mesures de réduction (Mitigation)} \\
+\midrule
+Délai d'instruction CNDP (F118) supérieur à 6 semaines & Moyenne & Élevé & Déposer le dossier F118 dès la Semaine~1 ; utiliser des données anonymisées pour tous les tests en Vagues 2--3 avant l'accord formel. \\
+\rowcolor{lightgraybg} Régression sur le module sur mesure « prix pro » de l'ERP & Faible & Critique & Même binaire applicatif conservé (Rehost) ; validation préalable avec l'éditeur et jeu de tests de non-régression sur factures B2B par la comptabilité. \\
+Perte de connectivité VPN / fibre lors de l'usage RDS & Moyenne & Élevé & Recommander en secours un routeur 4G/5G de failover ($< 400\text{ MAD/m}$) sur les pare-feu de Casablanca et Settat pour maintenir l'accès RDS/SaaS. \\
+\rowcolor{lightgraybg} Surcharge de l'équipe IT (2 personnes) pendant la transition & Élevée & Moyen & Découpage étalé sur 12 semaines hors périodes de pointe ; recours ponctuel à l'éditeur ERP et à un prestataire certifié pour les Vagues 1 \& 4. \\
+Dépassement budgétaire cloud (trafic sortant ou instances oubliées) & Moyenne & Moyen & Alertes de facturation à 50\,\%, 80\,\% et 100\,\% du budget ; plafonnement strict de l'auto-scaling (max 4 instances Web) et revue FinOps mensuelle. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Revue « Well-Architected » selon les 6 piliers (Mission 7)}
+Le tableau~\ref{tab:well_architected} évalue l'architecture cible au regard des six piliers du cadre \textit{Well-Architected Framework}.
+
+\begin{table}[htbp]
+\centering
+\caption{Revue Well-Architected de l'architecture cible}
+\label{tab:well_architected}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{2.5cm} Y Y Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Pilier} & \color{white}\textbf{Point fort} & \color{white}\textbf{Point faible actuel} & \color{white}\textbf{Amélioration possible} \\
+\midrule
+\textbf{Excellence opérationnelle} & Externalisation SaaS et services managés libérant 25\,\% du temps des 2 IT ; déploiement Web CI/CD automatisé. & Configuration manuelle initiale des VMs Windows ERP/RDS. & Automatiser le provisionnement complet par \textit{Infrastructure as Code} (Terraform/OpenTofu) + playbooks d'incidents documentés. \\
+\rowcolor{lightgraybg} \textbf{Sécurité} & Isolation en sous-réseaux privés, zéro port admin ouvert, MFA généralisé, WAF/CDN, secrets en coffre, chiffrement KMS. & Présence de données B2C hors du Maroc imposant un suivi administratif CNDP continu. & Activer un outil de gestion de posture cloud (CSPM) et des tests d'intrusion annuels sur la boutique en ligne. \\
+\textbf{Fiabilité} & Boutique Multi-AZ (99,9\,\%), MySQL synchrone 2 zones, file de messages découplée, sauvegardes 3-2-1 testées. & L'ERP+SQL reste sur une seule AZ (Mono-AZ) et les sites n'ont qu'une seule fibre. & Ajouter un lien 4G/5G de secours sur les sites et tester trimestriellement la restauration automatique de l'ERP vers AZ2. \\
+\rowcolor{lightgraybg} \textbf{Efficacité des performances} & Auto-scaling horizontal Web en pic, délestage CDN (80\,\%), et suppression totale des lenteurs ERP à Settat via RDS. & Possible latence de ~35~ms entre la France/Espagne et le Maroc pour le trafic dynamique non caché. & Implémenter un cache applicatif léger (Redis managé ou OPcache/APCu) pour accélérer les requêtes catalogue PHP. \\
+\textbf{Optimisation des coûts} & Retrait de \texttt{VM DEVIS}, choix formule base SaaS (6 USD), auto-scaling borné et feuille de route Phase~2 ERP SaaS. & Coût fixe élevé de la licence SQL Server Standard ($700\text{ USD/m}$). & Appliquer l'engagement 3 ans ($-55\,\%$) après 3 mois de recul et accélérer l'adaptation du module «~prix pro~» vers l'ERP SaaS. \\
+\rowcolor{lightgraybg} \textbf{Durabilité} & Suppression du local serveur climatisé (26~kMAD/an d'électricité économisés) et mutualisation hyperscaler à meilleur PUE. & La VM ERP/RDS reste allumée 24h/24 alors que l'usage est de 8h--19h, 6j/7. & Programmer l'extinction automatique de la VM RDS (et ERP hors clôture) la nuit et le dimanche (-54\,\% de consommation calcul). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Correspondance des services chez AWS, Azure et GCP (Mission 8)}
+Le tableau~\ref{tab:multicloud} établit la correspondance exacte des briques génériques de notre architecture cible chez les trois principaux fournisseurs de cloud public.
+
+\begin{table}[htbp]
+\centering
+\caption{Équivalence des services de l'architecture cible (AWS, Microsoft Azure, Google Cloud)}
+\label{tab:multicloud}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{3.2cm} L{3.6cm} L{3.6cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Composant générique} & \color{white}\textbf{AWS} & \color{white}\textbf{Microsoft Azure} & \color{white}\textbf{Google Cloud (GCP)} \\
+\midrule
+Réseau virtuel & Amazon VPC & Azure Virtual Network (VNet) & Virtual Private Cloud (VPC) \\
+\rowcolor{lightgraybg} Répartiteur ALB + WAF & Application Load Balancer + AWS WAF & Application Gateway + Azure WAF & Cloud Load Balancing + Cloud Armor \\
+CDN & Amazon CloudFront & Azure Front Door / CDN & Cloud CDN \\
+\rowcolor{lightgraybg} Boutique Web (Conteneurs / VMs) & Amazon ECS (Fargate) / EC2 Auto Scaling & Azure Container Apps / VM Scale Sets & Cloud Run / Compute Engine MIG \\
+ERP + SQL Server & Amazon EC2 (Windows + SQL incl.) & Azure Virtual Machines (Win + SQL) & Compute Engine (Win + SQL) \\
+\rowcolor{lightgraybg} Bureau à Distance (RDS) & EC2 RDS / Amazon AppStream 2.0 & Azure Virtual Desktop / VM RDS & Compute Engine RDS \\
+MySQL Managé Multi-AZ & Amazon RDS for MySQL (Multi-AZ) & Azure Database for MySQL (Zone Redundant) & Cloud SQL for MySQL (HA) \\
+\rowcolor{lightgraybg} Stockage Objet & Amazon S3 (Standard / Glacier) & Azure Blob Storage (Hot / Archive) & Cloud Storage (Standard / Archive) \\
+Serverless \& File messages & AWS Lambda + Amazon SQS & Azure Functions + Service Bus & Cloud Functions + Cloud Pub/Sub \\
+\rowcolor{lightgraybg} Supervision, Audit \& Secrets & CloudWatch + CloudTrail + Secrets Manager & Azure Monitor + Activity Log + Key Vault & Cloud Monitoring + Audit Logs + Secret Manager \\
+\bottomrule
+\end{tabularx}
+\end{table}

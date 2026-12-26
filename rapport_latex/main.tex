@@ -1,0 +1,177 @@
+\documentclass[10pt,a4paper,oneside]{report}
+
+% ==================== ENCODAGE & LANGUE ====================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{microtype}
+
+% ==================== MISE EN PAGE & COULEURS ====================
+\usepackage[a4paper, left=2.0cm, right=2.0cm, top=2.1cm, bottom=2.1cm, headheight=14pt]{geometry}
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{tealc}{HTML}{0D9488}
+\definecolor{slatec}{HTML}{475569}
+\definecolor{lightgraybg}{HTML}{F8FAFC}
+\definecolor{softblue}{HTML}{EFF6FF}
+\definecolor{softgreen}{HTML}{F0FDF4}
+\definecolor{softamber}{HTML}{FFFBEB}
+\definecolor{softred}{HTML}{FEF2F2}
+\definecolor{amberc}{HTML}{D97706}
+\definecolor{redc}{HTML}{DC2626}
+\definecolor{greenc}{HTML}{15803D}
+
+% ==================== GRAPHIQUES & TABLEAUX ====================
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font={small,sf}, labelfont={bf,color=navy}, skip=6pt}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{multirow}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=1.4em, itemsep=3pt, topsep=4pt}
+\setlist[enumerate]{leftmargin=1.5em, itemsep=3pt, topsep=4pt}
+
+% Colonnes tabularx personnalisées
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% ==================== TIKZ POUR GANTT ====================
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+% ==================== BOITES & CODE ====================
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\tcbset{
+    academicbox/.style={
+        enhanced, breakable,
+        colback=softblue, colframe=navy,
+        fonttitle=\sffamily\bfseries\color{white},
+        coltitle=white, attach boxed title to top left={yshift=-2mm, xshift=4mm},
+        boxed title style={colback=navy, sharp corners=south},
+        boxrule=0.8pt, arc=3pt, top=10pt, bottom=6pt, left=8pt, right=8pt
+    },
+    warnbox/.style={
+        enhanced, breakable,
+        colback=softamber, colframe=amberc,
+        fonttitle=\sffamily\bfseries\color{white},
+        boxed title style={colback=amberc},
+        boxrule=0.8pt, arc=3pt, top=6pt, bottom=6pt, left=8pt, right=8pt
+    },
+    legalbox/.style={
+        enhanced, breakable,
+        colback=softgreen, colframe=tealc,
+        fonttitle=\sffamily\bfseries\color{white},
+        boxed title style={colback=tealc},
+        boxrule=0.8pt, arc=3pt, top=6pt, bottom=6pt, left=8pt, right=8pt
+    }
+}
+
+\usepackage{listings}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{lightgraybg},
+    frame=single,
+    rulecolor=\color{slatec!40},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=2,
+    numbers=left,
+    numberstyle=\tiny\color{slatec},
+    keywordstyle=\color{navy}\bfseries,
+    commentstyle=\color{greenc}\itshape,
+    stringstyle=\color{amberc},
+    xleftmargin=12pt,
+    framexleftmargin=12pt
+}
+
+% ==================== EN-TETES & PIEDS DE PAGE ====================
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{Chapitre \thechapter\ ---\ #1}{}}
+\fancyhead[L]{\footnotesize\sffamily\color{slatec} MaisonNova Distribution}
+\fancyhead[R]{\footnotesize\sffamily\color{navy}\leftmark}
+\fancyfoot[L]{\footnotesize\sffamily\color{slatec} EST Sidi Bennour --- Université Chouaïb Doukkali}
+\fancyfoot[R]{\footnotesize\sffamily\color{navy} Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navy!40}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{navy!40}\leaders\hrule height \footrulewidth\hfill}}
+
+% ==================== STYLE DES CHAPITRES & SECTIONS ====================
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\color{navy}}
+  {\filleft\large\color{tealc} CHAPITRE \thechapter}
+  {0.4ex}
+  {\huge\filright}
+  [\vspace{3pt}{\color{navy}\titlerule[1.3pt]}]
+\titlespacing*{\chapter}{0pt}{-20pt}{14pt}
+
+\titleformat{\section}
+  {\normalfont\sffamily\large\bfseries\color{navy}}
+  {\thesection}{0.7em}{}[\vspace{2pt}{\color{tealc!60}\titlerule[0.6pt]}]
+\titleformat{\subsection}
+  {\normalfont\sffamily\normalsize\bfseries\color{navy!85}}
+  {\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}
+  {\normalfont\sffamily\small\bfseries\color{slatec}}
+  {\thesubsubsection}{0.6em}{}
+
+% ==================== HYPERREF ====================
+\usepackage[hidelinks, bookmarks=true, bookmarksnumbered=true]{hyperref}
+\hypersetup{
+    pdftitle={Compte Rendu : Étude et Architecture de Migration Cloud — MaisonNova Distribution},
+    pdfauthor={Ayoub ACHMAOUI, Yahya ADNANI},
+    pdfsubject={Cloud Computing, Migration 7R, Architecture, Loi 09-08, TCO, Cybersécurité, DevWeb}
+}
+
+% ==================== MACROS PERSONNALISABLES (PAGE DE GARDE) ====================
+\newcommand{\NomEtablissement}{École Supérieure de Technologie de Sidi Bennour}
+\newcommand{\NomUniversite}{Université Chouaïb Doukkali}
+\newcommand{\NomFiliere}{Filière : Ingénierie des Systèmes, Réseaux \& Cloud / Développement}
+\newcommand{\NomModule}{Module : Architecture \& Migration vers le Cloud}
+\newcommand{\NomEtudiant}{Ayoub ACHMAOUI \quad \& \quad Yahya ADNANI}
+\newcommand{\NomProfesseur}{Pr. Abdelali SAIDI}
+\newcommand{\AnneeUniv}{2025 -- 2026}
+
+\begin{document}
+
+% Page de garde & Résumé exécutif
+\input{chapters/00_page_garde}
+
+% Table des matières, liste des figures, liste des tableaux
+\pagenumbering{roman}
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+\listoffigures
+\vspace{0.5cm}
+{\let\cleardoublepage\relax\let\clearpage\relax\listoftables}
+\clearpage
+
+% Corps du rapport
+\pagenumbering{arabic}
+\input{chapters/01_mission0_existant}
+\input{chapters/02_mission1_7r}
+\input{chapters/03_mission2_region}
+\input{chapters/04_mission3_architecture}
+\input{chapters/05_mission4_5_reprise_tco}
+\input{chapters/06_mission6_7_8}
+\input{chapters/07_volet_cybersecurite}
+\input{chapters/08_volet_devweb}
+
+% Conclusion générale & Références
+\input{chapters/09_conclusion_references}
+
+\end{document}

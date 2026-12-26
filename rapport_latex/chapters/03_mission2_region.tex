@@ -1,0 +1,65 @@
+\chapter[Région, modèle et Loi 09-08 (Mission 2)]{Région, modèle de déploiement et conformité (Mission 2)}
+
+\section{Choix du modèle de déploiement}
+Trois modèles de déploiement ont été évalués pour MaisonNova Distribution :
+\begin{itemize}
+    \item \textbf{Cloud Privé (hébergé ou dédié)} : exige des investissements fixes importants, une capacité d'auto-scaling limitée en période de pic (Ramadan/soldes $\times 8,3$) et une charge d'administration incompatible avec deux informaticiens.
+    \item \textbf{Cloud Public pur (IaaS/PaaS + SaaS)} : permet l'élasticité instantanée de la boutique en ligne, le recours aux bases managées Multi-AZ et l'externalisation complète de la messagerie/fichiers en SaaS.
+    \item \textbf{Modèle Hybride léger (Retenu)} : l'ensemble des charges critiques, données et services collaboratifs migre vers le \textbf{Cloud Public + SaaS}, tout en conservant sur site uniquement les services réseau de proximité indispensables à la survie locale des deux sites en cas de microcoupure Internet (pare-feu, DHCP local, cache DNS, impression réseau et switchs/Wi-Fi).
+\end{itemize}
+Ce modèle hybride léger maximise le bénéfice opérationnel pour l'équipe de deux personnes (suppression totale de l'administration matérielle des serveurs) tout en assurant la continuité des postes de travail.
+
+\section{État de l'art des offres Cloud existantes au Maroc}
+Une veille marché actualisée (décembre 2026) montre que l'écosystème cloud marocain s'est fortement structuré autour de trois catégories d'acteurs :
+\begin{enumerate}
+    \item \textbf{Hyperscaler public implanté au Maroc --- Oracle Cloud Infrastructure (OCI)} : Oracle a officiellement annoncé et déployé des régions cloud publiques au Maroc (Casablanca et Settat) en partenariat avec l'opérateur de datacenters neutre \textbf{N+ONE} (\url{https://www.oracle.com/news/}), offrant des services cloud complets tout en maintenant les données sur le territoire national.
+    \item \textbf{Edge Computing hyperscaler --- AWS Wavelength à Casablanca} : Amazon Web Services exploite une zone Wavelength à Casablanca en partenariat avec \textbf{Orange Maroc}, rattachée à la région AWS de Paris (\url{https://aws.amazon.com/wavelength/}), ciblant l'ultra-faible latence 5G/Edge plutôt que les bases managées classiques d'entreprise.
+    \item \textbf{Clouds souverains nationaux (opérateurs \& datacenters Tier~III)} :
+    \begin{itemize}
+        \item \textbf{inwi Cloud (inwi Business)} : Virtual Data Center (VDC), VPS, Backup-as-a-Service (BaaS) et DRaaS hébergés dans des datacenters certifiés Tier~III et ISO~27001 au Maroc (notamment Rabat Technopolis et Casablanca, \url{https://www.inwi.ma/business}) ;
+        \item \textbf{Atlas Cloud Services} : cloud souverain et HPC basé à Benguérir (écosystème UM6P / CDG), orienté cloud hybride, charges d'entreprise et souveraineté numérique (\url{https://www.atlascloudservices.com}) ;
+        \item \textbf{Maroc Telecom} et \textbf{Orange Business Maroc} : offres de colocation, cloud privé managé et messagerie hébergée à l'échelle nationale.
+    \end{itemize}
+\end{enumerate}
+
+\section{Comparaison multi-critères des régions candidates}
+Bien que les offres souveraines marocaines suppriment la problématique du transfert international de données, leur catalogue de services PaaS/Serverless managés (auto-scaling natif, MySQL Multi-AZ automatisé, CDN intégré, file de messages serverless à $< 5\text{ USD/mois}$) reste généralement plus restreint ou plus coûteux en IaaS que celui des grands hyperscalers en Europe du Sud/Ouest (à l'exception d'OCI Casablanca qui reste spécifique à l'écosystème Oracle). Le tableau~\ref{tab:comparaison_regions} compare trois régions candidates.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparaison des régions cloud envisagées selon les critères de décision}
+\label{tab:comparaison_regions}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{2.5cm} Y Y Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Critère} & \color{white}\textbf{Europe Sud/Ouest (Madrid / Paris) [Retenue]} & \color{white}\textbf{Maroc Souverain (inwi / Atlas / OCI Casa)} & \color{white}\textbf{Europe Nord (Irlande / Francfort)} \\
+\midrule
+\textbf{Conformité (Loi 09-08)} & Transfert hors Maroc : impose déclaration préalable + \textbf{autorisation CNDP (F118)} + clauses contractuelles types. Statut d'adéquation favorable pour l'UE. & \textbf{Optimale} : résidence 100\,\% nationale, aucun transfert vers l'étranger (art. 43--44 non déclenchés pour l'IaaS). Simple déclaration de traitement. & Identique à l'Europe Sud/Ouest : dossier CNDP \textbf{F118} obligatoire avant toute mise en production. \\
+\rowcolor{lightgraybg} \textbf{Latence depuis Casablanca/Settat} & \textbf{30 à 45~ms} (câbles sous-marins Maroc--Espagne/France) : imperceptible pour le web et fluide en RDS. & \textbf{5 à 15~ms} : latence minimale, idéale pour des accès directs très réactifs. & \textbf{45 à 65~ms} : légèrement plus élevée sur les sessions RDP/RemoteApp interactives. \\
+\textbf{Services disponibles} & \textbf{Catalogue complet} : ALB, Auto-Scaling, Conteneurs managés, MySQL Multi-AZ, CDN, Serverless/SQS, KMS. & Richesse PaaS/Serverless plus limitée (hors OCI) ou nécessite davantage d'infogérance VM manuelle pour 2~IT. & Catalogue complet (identique ou légèrement plus riche sur les nouveaux services). \\
+\rowcolor{lightgraybg} \textbf{Coûts (TCO)} & Tarifs compétitifs conformes à la grille du Chapitre~5 ; forte élasticité FinOps. & Souvent $+15\,\%$ à $+30\,\%$ sur le sur-mesure B2B/VDC ou absence de facturation serverless granulaire. & Tarifs légèrement inférieurs ($\approx -3\,\%$) à Paris, proches de Madrid. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Décision de région :} Nous retenons une \textbf{région Cloud Public en Europe du Sud/Ouest (Madrid ou Paris)}, offrant le meilleur compromis entre richesse des services managés (indispensable pour une équipe de deux personnes), latence modérée ($\approx 35\text{ ms}$) et maîtrise budgétaire, \textbf{sous réserve formelle d'obtenir l'autorisation de transfert de la CNDP (formulaire F118)} avant la bascule de données réelles. *(En alternative souveraine immédiate sans F118 pour la partie ERP/Web, le déploiement sur OCI Casablanca ou inwi VDC reste techniquement envisageable au prix d'une adaptation mineure des briques managées).*
+
+\section{Conformité réglementaire : Loi 09-08 et rôle de la CNDP}
+\subsection{Inventaire des données à caractère personnel traitées}
+MaisonNova Distribution traite deux catégories majeures de données personnelles soumises à la \textbf{loi n°~09-08} relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel :
+\begin{itemize}
+    \item \textbf{Données clients particuliers (Boutique en ligne --- 38\,000 comptes)} : nom, prénom, adresse de livraison, numéro de téléphone, adresse e-mail, historique et montants des commandes, pièces justificatives éventuelles envoyées par les clients. \textit{Note : aucune donnée de carte bancaire n'est stockée (traitement délégué au PSP marocain).}
+    \item \textbf{Données des collaborateurs et contacts B2B (60 employés + clients pro)} : identifiants nominatifs, comptes de messagerie (450~Go), journaux d'authentification et dossiers RH/comptables dans l'ERP et le partage de fichiers.
+\end{itemize}
+
+\subsection{Obligations imposées par la loi 09-08 en cas d'hébergement hors Maroc}
+L'hébergement de bases de données ou de boîtes aux lettres sur des serveurs situés en Europe (y compris l'usage de services SaaS internationaux) constitue juridiquement un \textbf{transfert international de données à caractère personnel}, strictement encadré par les \textbf{articles 43 et 44 de la loi 09-08} (\url{https://www.cndp.ma}).
+
+La \textbf{CNDP} (Commission Nationale de Contrôle de la Protection des Données à Caractère Personnel) joue un rôle central d'autorisation et de contrôle :
+\begin{enumerate}
+    \item \textbf{Déclaration ou autorisation du traitement principal} : MaisonNova doit s'assurer que ses traitements (gestion clients B2C/B2B, gestion RH/employés) sont préalablement déclarés auprès de la CNDP (formulaires de déclaration/autorisation).
+    \item \textbf{Demande d'autorisation de transfert vers l'étranger (Formulaire F118)} : conformément aux procédures CNDP, tout transfert hors du territoire marocain nécessite le dépôt d'un dossier de demande de transfert (\textbf{formulaire F118}) précisant la finalité, les catégories de données, le pays destinataire (Espagne/France --- pays offrant un niveau de protection adéquat via le RGPD européen) et les sous-traitants cloud.
+    \item \textbf{Garanties contractuelles et techniques} : le dossier doit joindre l'avenant de traitement de données (\textit{Data Processing Addendum} --- DPA) incluant les \textbf{clauses contractuelles types} du fournisseur cloud, ainsi que les preuves de mesures techniques (chiffrement AES-256 au repos, TLS~1.3 en transit, contrôle d'accès strict par MFA).
+    \item \textbf{Sanctions encourues} : le chapitre VII de la loi 09-08 prévoit des sanctions administratives et pénales (amendes et poursuites en cas de transfert non autorisé ou de défaut de sécurisation). Le lancement du dossier CNDP est donc positionné dès la \textbf{Semaine~1} du plan de migration (Mission~6).
+\end{enumerate}

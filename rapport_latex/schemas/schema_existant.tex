@@ -1,0 +1,140 @@
+\documentclass[tikz,border=14pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.misc,calc,backgrounds}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{slate}{HTML}{475569}
+\definecolor{sitebg}{HTML}{F8FAFC}
+\definecolor{srvbg}{HTML}{EFF6FF}
+\definecolor{vmbg}{HTML}{FFFFFF}
+\definecolor{warnred}{HTML}{DC2626}
+\definecolor{warnbg}{HTML}{FEF2F2}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{amberbg}{HTML}{FFFBEB}
+\definecolor{teal}{HTML}{0D9488}
+\definecolor{internetbg}{HTML}{F0FDFA}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\sffamily\footnotesize,
+    >=Stealth,
+    sitebox/.style={draw=navy, line width=1.1pt, rounded corners=6pt, fill=sitebg, inner sep=10pt},
+    srvbox/.style={draw=navy!80, line width=0.9pt, rounded corners=4pt, fill=srvbg, inner sep=7pt},
+    vmbox/.style={draw=slate!70, line width=0.6pt, rounded corners=3pt, fill=vmbg, align=center, minimum width=4.0cm, minimum height=0.95cm, font=\sffamily\scriptsize},
+    warnbox/.style={draw=warnred, line width=0.95pt, rounded corners=4pt, fill=warnbg, align=center, font=\sffamily\scriptsize},
+    netnode/.style={draw=slate, line width=0.8pt, rounded corners=3pt, fill=white, align=center, inner sep=5pt, font=\sffamily\scriptsize},
+    fw/.style={draw=warnred!85!black, line width=0.9pt, fill=amberbg, rounded corners=3pt, align=center, inner sep=5pt, font=\sffamily\scriptsize\bfseries},
+    flow/.style={->, line width=0.95pt, draw=navy},
+    warnflow/.style={->, line width=1.0pt, draw=warnred, dashed},
+    syncflow/.style={<->, line width=0.95pt, draw=amber, densely dotted}
+]
+
+% ==================== TITRE ====================
+\node[font=\sffamily\large\bfseries, text=navy] at (9.6, 13.8)
+    {Architecture Existante (Sur Site) --- MaisonNova Distribution};
+\node[font=\sffamily\footnotesize, text=slate] at (9.6, 13.25)
+    {Infrastructure vieillissante (2017--2019), points uniques de défaillance (SPOF) et sauvegardes non externalisées};
+
+% ==================== INTERNET & ACTEURS EXTERNES ====================
+\node[netnode, minimum width=3.6cm] (clients) at (2.2, 11.8)
+    {\textbf{Clients Boutique B2C}\\38 000 comptes | 3k--25k visites/j};
+\node[netnode, minimum width=3.6cm] (psp) at (2.2, 10.5)
+    {\textbf{Prestataire de Paiement (PSP)}\\Transactions par carte (hors serveur)};
+
+\node[draw=teal, line width=1.2pt, rounded corners=14pt, fill=internetbg,
+      minimum width=4.8cm, minimum height=1.3cm, align=center] (internet) at (8.4, 11.2)
+    {\textbf{Internet Public}\\Fibre 200 Mb/s (Casa) | 50 Mb/s (Settat)};
+
+% ==================== SITE 2 : ENTREPOT SETTAT (Gauche milieu) ====================
+\node[netnode, minimum width=3.6cm] (settat_users) at (2.2, 7.6)
+    {\textbf{20 Employés Entrepôt}\\15 postes client lourd ERP\\Réception \& Expéditions};
+\node[netnode, minimum width=3.6cm] (settat_lan) at (2.2, 6.2)
+    {Switchs + Bornes Wi-Fi + Imprimantes};
+\node[fw, minimum width=1.9cm] (fw_settat) at (5.3, 6.9)
+    {Pare-feu\\Settat\\50 Mb/s};
+
+\begin{scope}[on background layer]
+\node[sitebox, fit=(settat_users)(settat_lan)(fw_settat)] (box_settat) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\small\bfseries, text=navy, fill=white, inner sep=2pt]
+    at ($(box_settat.north west)+(0.15,-0.15)$) {Site 2 : Entrepôt Settat};
+
+% ==================== SITE 1 : SIEGE CASABLANCA - BUREAUX (Gauche bas) ====================
+\node[netnode, minimum width=3.6cm] (casa_users) at (2.2, 3.2)
+    {\textbf{40 Employés Siège}\\30 postes ERP, Direction, Compta\\2 IT (40\% temps sur serveurs)};
+\node[netnode, minimum width=3.6cm] (casa_lan) at (2.2, 1.6)
+    {Switchs, Wi-Fi, Imprimantes\\+ \textcolor{warnred}{\textbf{1 Onduleur unique (SPOF)}}};
+\node[fw, minimum width=1.9cm] (fw_casa) at (5.3, 2.4)
+    {Pare-feu\\Casablanca\\200 Mb/s\\IP fixe};
+
+\begin{scope}[on background layer]
+\node[sitebox, fit=(casa_users)(casa_lan)(fw_casa)] (box_casa) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\small\bfseries, text=navy, fill=white, inner sep=2pt]
+    at ($(box_casa.north west)+(0.15,-0.15)$) {Site 1 : Siège Casablanca (LAN)};
+
+% ==================== SITE 1 : LOCAL SERVEUR CASABLANCA (Droite) ====================
+\node[vmbox] (vm_dc) at (11.2, 8.2)
+    {\textbf{VM DC} (2 vCPU, 8 Go)\\AD, DNS, DHCP, Print (40 Go)};
+\node[vmbox] (vm_files) at (15.6, 8.2)
+    {\textbf{VM FICHIERS} (2 vCPU, 8 Go)\\Dossiers partagés 1,2 To (+20\%/an)};
+\node[vmbox] (vm_mail) at (11.2, 6.9)
+    {\textbf{VM MESSAGERIE} (4 vCPU, 16 Go)\\60 boîtes, 450 Go \textcolor{warnred}{(Obsolète)}};
+\node[vmbox] (vm_devis) at (15.6, 6.9)
+    {\textbf{VM DEVIS} (2 vCPU, 4 Go)\\2 users \textcolor{amber}{(Doublon ERP)}};
+
+\begin{scope}[on background layer]
+\node[srvbox, fit=(vm_dc)(vm_files)(vm_mail)(vm_devis)] (srv_virt) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\scriptsize\bfseries, text=navy, fill=srvbg, inner sep=2pt]
+    at ($(srv_virt.north west)+(0.15,-0.12)$) {SRV-VIRT (2019) --- 2x8 cœurs, 128 Go, 4 To RAID 5 [Hors garantie]};
+
+\node[vmbox, minimum width=8.5cm, minimum height=1.1cm] (erp_core) at (13.4, 4.9)
+    {\textbf{SRV-ERP (2018)} --- Windows Server + \textbf{SQL Server Standard 180 Go} (+15\%/an)\\8 cœurs, 64 Go RAM (pic 45\%) | \textcolor{warnred}{Licence 2018 sans Software Assurance} | Module Prix Pro};
+
+\node[warnbox, minimum width=8.5cm, minimum height=1.15cm] (web_core) at (13.4, 2.9)
+    {\textbf{SRV-WEB (2017)} --- Linux \textcolor{warnred}{non maintenu} + PHP + MySQL (15 Go) + Médias (60 Go)\\8 cœurs, 32 Go RAM | \textcolor{warnred}{\textbf{CPU Pic 100\% (Saturé : 9h coupure Soldes 2026)}} + Scripts Cron};
+
+\node[warnbox, minimum width=8.5cm, minimum height=0.95cm] (usb_bkp) at (13.4, 0.7)
+    {\textbf{Disque USB 8 To (Bureau IT à côté du local)} --- Sauvegarde hebdomadaire vendredi\\ \textcolor{warnred}{\textbf{0 copie hors site | RPO = 7 jours | Aucune restauration testée depuis 2 ans}}};
+
+\begin{scope}[on background layer]
+\node[draw=navy, line width=1.1pt, rounded corners=6pt, fill=sitebg, inner sep=11pt,
+      fit=(srv_virt)(erp_core)(web_core)] (local_srv) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\small\bfseries, text=navy, fill=white, inner sep=2pt]
+    at ($(local_srv.north west)+(0.15,-0.15)$) {Site 1 : Local Serveur Casablanca (Élec/Clim : 26 000 MAD/an)};
+
+% ==================== FLUX PRINCIPAUX ====================
+\draw[flow] (clients.east) -- node[above, font=\sffamily\tiny\bfseries] {HTTPS} ($(internet.west)+(0,0.25)$);
+\draw[<->, line width=0.85pt, draw=teal] (psp.east) -- node[below, font=\sffamily\tiny] {Paiement} ($(internet.west)+(0,-0.25)$);
+
+% Internet -> FW Settat et FW Casa
+\draw[flow] ($(internet.south)+(-1.0,0)$) -- ++(0,-0.55) -| node[pos=0.25, above, font=\sffamily\tiny\bfseries, text=navy] {Fibre 50 Mb/s} (fw_settat.north);
+\draw[flow] ($(internet.south)+(1.0,0)$) -- ++(0,-0.85) -| (7.6, 2.75) -- ($(fw_casa.east)+(0,0.35)$);
+\node[font=\sffamily\tiny\bfseries, text=navy, fill=white, inner sep=1pt] at (8.5, 9.95) {Flux public Web (Fibre 200 Mb/s)};
+
+% VPN Settat <-> Casa
+\draw[<->, line width=1.2pt, draw=warnred] (fw_settat.south) -- node[left, font=\sffamily\tiny\bfseries, text=warnred, align=right] {VPN IPSec\\(SQL client\\lourd lent)} (fw_casa.north);
+
+% Users -> FW
+\draw[flow] (settat_users.east) -- (fw_settat.west);
+\draw[flow] (casa_users.east) -- (fw_casa.west);
+
+% FW Casa -> Serveurs
+\draw[flow] ($(fw_casa.east)+(0,0.1)$) -- (8.0, 2.5) |- (srv_virt.west);
+\draw[flow] ($(fw_casa.east)+(0,-0.15)$) -- (8.2, 2.25) |- (erp_core.west);
+\draw[flow] ($(fw_casa.east)+(0,-0.4)$) -- (8.4, 2.0) |- (web_core.west);
+
+% Scripts auto Web <-> ERP
+\draw[syncflow] (web_core.north) -- node[right, font=\sffamily\tiny\bfseries, text=amber, align=left] {Sync stocks 30 min + CSV commandes nuit} (erp_core.south);
+
+% Backup USB
+\draw[warnflow] (local_srv.south) -- node[right, font=\sffamily\tiny\bfseries, text=warnred] {Backup hebdo vendredi} (usb_bkp.north);
+
+\end{tikzpicture}
+\end{document}

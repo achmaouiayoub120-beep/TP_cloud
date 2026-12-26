@@ -1,0 +1,69 @@
+\chapter{Audit de l'existant (Mission 0)}
+
+\section{Contexte organisationnel et répartition des sites}
+\textbf{MaisonNova Distribution} est une PME marocaine spécialisée dans la distribution d'articles pour la maison (petit électroménager, ustensiles de cuisine, linge de maison, rangement). Son modèle économique repose historiquement sur la vente aux professionnels (magasins, hôtels, restaurants --- \textbf{70\,\% du chiffre d'affaires}), complétée depuis 2021 par une boutique en ligne B2C qui génère désormais \textbf{environ 30\,\% des ventes} avec une croissance soutenue.
+
+L'entreprise compte \textbf{60 employés} répartis sur deux sites interconnectés :
+\begin{itemize}
+    \item \textbf{Site 1 --- Siège social (Casablanca)} : 40 employés (direction, commerciaux, comptabilité, service client et équipe informatique). Le site dispose d'une connexion fibre professionnelle à \textbf{200~Mb/s} avec adresse IP fixe et héberge l'ensemble des serveurs dans un local dédié muni d'un unique onduleur.
+    \item \textbf{Site 2 --- Entrepôt logistique (Settat)} : 20 employés (réception, préparation de commandes, expéditions). Le site dispose d'une fibre de \textbf{50~Mb/s} reliée au siège par un tunnel VPN site-à-site entre les deux pare-feu.
+\end{itemize}
+
+L'équipe informatique se compose de \textbf{deux personnes seulement} au siège (un responsable et un technicien). En plus des serveurs et sauvegardes (qui consomment \textbf{40\,\%} de leur temps, soit $144\,000\text{ MAD/an}$), ils assurent le support des \textbf{55 postes Windows}, des 8 bornes Wi-Fi, des 6 imprimantes multifonctions et des équipements réseau.
+
+\section{Inventaire matériel, applicatif et analyse de charge}
+L'infrastructure de production repose sur trois serveurs physiques acquis entre 2017 et 2019, tous \textbf{hors garantie depuis 2024} et comptablement amortis. Le tableau~\ref{tab:inventaire_existant} synthétise l'ensemble des ressources et charges mesurées.
+
+\begin{table}[htbp]
+\centering
+\caption{Inventaire matériel, applicatif et profils de charge actuels}
+\label{tab:inventaire_existant}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{2.4cm} L{2.8cm} L{2.2cm} L{2.2cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Serveur / VM} & \color{white}\textbf{Matériel / vCPU} & \color{white}\textbf{CPU moy./pic} & \color{white}\textbf{Stockage} & \color{white}\textbf{Rôle et observations critiques} \\
+\midrule
+\textbf{SRV-VIRT} (2019) & $2\times8$ cœurs, 128~Go RAM, 4~To RAID~5 & Agrégé faible (< 30\,\%) & 4~To RAID~5 & Hôte de virtualisation unique (SPOF) hébergeant 4~VMs critiques. Hors garantie. \\
+\rowcolor{lightgraybg} \quad $\hookrightarrow$ VM DC & 2 vCPU, 8 Go RAM & 5\,\% / 15\,\% & 40 Go & Active Directory (60 comptes, 55 postes), DNS interne, DHCP siège, impression. \\
+\quad $\hookrightarrow$ VM FICHIERS & 2 vCPU, 8 Go RAM & 5\,\% / 20\,\% & 1,2 To (+20\,\%/an) & Dossiers partagés (commercial, compta, direction, logistique) par groupes AD. \\
+\rowcolor{lightgraybg} \quad $\hookrightarrow$ VM MESSAG. & 4 vCPU, 16 Go RAM & 15\,\% / 35\,\% & 450 Go & 60 boîtes aux lettres. \textbf{Version non maintenue (0 correctif sécurité)}. \\
+\quad $\hookrightarrow$ VM DEVIS & 2 vCPU, 4 Go RAM & 2\,\% / 5\,\% & 20 Go & Ancien outil utilisé par 2 commerciaux ; doublon total avec l'ERP depuis 2023. \\
+\midrule
+\rowcolor{lightgraybg} \textbf{SRV-ERP} (2018) & 8 cœurs (16 threads), 64 Go RAM, 2~To RAID~1 & 15\,\% / 45\,\% & Base SQL 180 Go (+15\,\%/an) & Win Server + SQL Server Standard (\textbf{licence 2018 sans SA}), 45 users client lourd (15 à Settat : lenteurs VPN). RAM utilisée : 28 Go. Pic fin de mois. \\
+\textbf{SRV-WEB} (2017) & 8 cœurs, 32 Go RAM, 1~To RAID~1 & \textbf{10\,\% / 100\,\%} & MySQL 15 Go, code 5 Go, médias 60 Go & Linux \textbf{non maintenu}, PHP, MySQL (38\,000 comptes B2C). Saturé en pic (\textbf{9h coupure soldes 2026}). Scripts cron (sync 30 min + CSV nuit). \\
+\rowcolor{lightgraybg} \textbf{Sauvegardes} & Disque USB 8 To & N/A & 8 To & Backup complet le vendredi soir dans le bureau IT. \textbf{0 copie hors site ; 0 test depuis 2 ans}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Schéma de l'architecture existante}
+La figure~\ref{fig:schema_existant} illustre l'architecture actuelle de MaisonNova Distribution, mettant en évidence la concentration des trois serveurs physiques au siège de Casablanca, les flux applicatifs et les points de fragilité identifiés.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{assets/schema_existant.pdf}
+\caption{Schéma de l'architecture existante sur site (également fourni en livrable séparé)}
+\label{fig:schema_existant}
+\end{figure}
+
+\section{Analyse des points faibles classés par criticité}
+L'analyse technique et métier conduit à identifier \textbf{huit points faibles majeurs}, classés ci-dessous du plus grave (risque de perte d'entreprise ou d'arrêt total) au moins grave (inefficience opérationnelle).
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Criticité EXTRÊME --- Sauvegardes locales vulnérables (RPO = 7 jours, non testées) :} Une unique sauvegarde hebdomadaire le vendredi soir sur un disque USB posé dans le bureau informatique à côté du local serveur expose l'entreprise à une perte totale des données en cas d'incendie, de dégât des eaux, de vol ou de rançongiciel (chiffrement simultané des serveurs et du disque USB s'il reste branché). De plus, aucune restauration n'a été testée depuis deux ans, rendant le RTO réel inconnu, et la perte potentielle de 7 jours de facturation et de commandes viole les exigences de la direction.
+    
+    \item \textbf{Criticité TRÈS ÉLEVÉE --- Saturation et indisponibilité de la boutique en ligne (\texttt{SRV-WEB}) :} Le trafic est multiplié par 8,3 lors du Ramadan et des soldes (de 3\,000 à 25\,000 visites/j et de 60 à 600 commandes/j), poussant le CPU à \textbf{100\,\%}. Les deux coupures survenues pendant les soldes 2026 (9~heures d'arrêt total) ont engendré \textbf{146\,250~MAD} de pertes directes et placent l'entreprise très loin de l'objectif SLA de \textbf{99,9\,\%} (qui n'autorise que 8,76~heures d'arrêt sur toute une année).
+    
+    \item \textbf{Criticité ÉLEVÉE --- Points uniques de défaillance (SPOF) généralisés :} Aucune redondance matérielle inter-serveurs n'existe. La panne de la carte mère ou de l'alimentation de \texttt{SRV-VIRT} arrête simultanément l'annuaire AD, le DNS, le DHCP, les fichiers et la messagerie pour les 60 employés. De même, l'unique onduleur, l'unique fibre à Casablanca (200~Mb/s) et la concentration de tous les serveurs sur un seul site constituent des SPOF majeurs.
+    
+    \item \textbf{Criticité ÉLEVÉE --- Dette de sécurité critique et exposition de 38\,000 comptes clients :} Deux composants exposés ou critiques ne reçoivent plus aucun correctif de sécurité : le serveur de messagerie local et le système Linux de \texttt{SRV-WEB}, qui héberge les données personnelles de 38\,000 clients particuliers (noms, adresses, téléphones, historiques). Une compromission via une CVE non corrigée exposerait MaisonNova à une fuite massive de données et à des sanctions au titre de la \textbf{loi 09-08}.
+    
+    \item \textbf{Criticité MOYENNE-ÉLEVÉE --- Obsolescence matérielle et contrainte de licence SQL Server :} Les trois serveurs (2017--2019) sont hors garantie depuis 2024 ; un renouvellement immédiat exige \textbf{420\,000~MAD} d'investissement (CAPEX). Par ailleurs, les licences SQL Server Standard (2018) ont été acquises \textit{sans Software Assurance}, empêchant juridiquement leur portabilité vers un fournisseur cloud (BYOL impossible).
+    
+    \item \textbf{Criticité MOYENNE --- Dégradation des performances ERP à l'entrepôt de Settat :} Le client lourd ERP utilisé par les 15 opérateurs de Settat dialogue directement en TCP/SQL avec la base de 180~Go à Casablanca au travers d'un VPN sur fibre 50~Mb/s. Ce protocole bavard génère des lenteurs lors des recherches d'articles et freine la préparation des commandes.
+    
+    \item \textbf{Criticité MOYENNE --- Surcharge d'exploitation et dépendance humaine :} Les deux informaticiens consacrent \textbf{40\,\%} de leur temps (soit $144\,000\text{ MAD/an}$) à maintenir des serveurs vieillissants au détriment du support utilisateurs et des projets métiers. De plus, l'intégration Web $\leftrightarrow$ ERP repose sur un échange nocturne de fichiers CSV fragiles et non supervisés.
+    
+    \item \textbf{Criticité FAIBLE --- Redondance fonctionnelle (\texttt{VM DEVIS}) :} Le maintien d'une VM Windows dédiée à une ancienne application de devis pour deux commerciaux, alors que l'ERP fournit cette fonction depuis 2023, gaspille des ressources de virtualisation, une licence Windows et du temps de sauvegarde.
+\end{enumerate}

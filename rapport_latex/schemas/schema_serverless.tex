@@ -1,0 +1,47 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{0D9488}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{greenok}{HTML}{15803D}
+\definecolor{slate}{HTML}{475569}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\sffamily\footnotesize,
+    >=Stealth,
+    box/.style={draw=navy, line width=0.9pt, rounded corners=4pt, fill=white, align=center, inner sep=6pt, minimum width=2.8cm, minimum height=1.1cm},
+    fn/.style={draw=amber, line width=0.9pt, rounded corners=4pt, fill=amber!10, align=center, inner sep=6pt, minimum width=2.9cm, minimum height=1.1cm},
+    mq/.style={draw=teal, line width=1pt, cylinder, shape border rotate=0, aspect=0.25, fill=teal!10, align=center, inner sep=5pt, minimum width=2.6cm, minimum height=1.0cm}
+]
+% Titre
+\node[font=\sffamily\normalsize\bfseries, text=navy] at (6.2, 4.4)
+    {Découplage Serverless des Traitements Automatiques (Boutique $\leftrightarrow$ ERP)};
+
+% Flux 1 : Boutique -> File -> Fonction -> ERP
+\node[box] (web) at (1.2, 2.7) {\textbf{Boutique Web}\\(Commande validée)};
+\node[mq, right=0.8cm of web] (queue) {\textbf{File de Messages}\\(Dead-Letter Queue\\Rétention 72 h)};
+\node[fn, right=0.8cm of queue] (fn_cmd) {\textbf{Fonction Serverless}\\« Integrator-Orders »\\(Retry exponentiel)};
+\node[box, right=0.8cm of fn_cmd] (erp) {\textbf{ERP + SQL Server}\\(Sous-réseau privé)};
+
+\draw[->, line width=1pt, draw=navy] (web) -- node[above, font=\sffamily\tiny] {Événement JSON} (queue);
+\draw[->, line width=1pt, draw=teal] (queue) -- node[above, font=\sffamily\tiny] {Déclencheur} (fn_cmd);
+\draw[->, line width=1pt, draw=amber] (fn_cmd) -- node[above, font=\sffamily\tiny] {Insert / API} (erp);
+
+% Flux 2 : Sync Stocks 30 min + Rapport
+\node[fn] (cron) at (4.8, 0.7) {\textbf{Planificateur (Cron 30 min)}\\+ Fonction « Sync-Stocks »};
+\node[box, fill=greenok!8, draw=greenok] (mysql) at (1.2, 0.7) {\textbf{MySQL Managé}\\(Catalogue Boutique)};
+\node[box, fill=slate!8] (mail) at (10.8, 0.7) {\textbf{Service E-mail / SES}\\(Rapport quotidien)};
+
+\draw[->, line width=0.9pt, draw=navy] (erp.south) |- node[pos=0.7, below, font=\sffamily\tiny] {Lecture deltas stocks} (cron.east);
+\draw[->, line width=0.9pt, draw=greenok] (cron.west) -- node[above, font=\sffamily\tiny] {Update stock} (mysql.east);
+\draw[->, line width=0.9pt, draw=slate, dashed] (fn_cmd.south) |- node[pos=0.7, above, font=\sffamily\tiny] {Rapport 00h} (mail.west);
+
+\end{tikzpicture}
+\end{document}

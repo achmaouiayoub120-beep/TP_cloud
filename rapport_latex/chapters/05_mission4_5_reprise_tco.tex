@@ -1,0 +1,147 @@
+\chapter[Reprise PRA et analyse TCO (Missions 4--5)]{Reprise d'activité (Mission 4) et Analyse financière TCO (Mission 5)}
+
+\section{Objectifs RPO, RTO et stratégies de reprise (Mission 4)}
+La définition des objectifs de perte de données maximale admissible (\textbf{RPO}) et de durée maximale d'interruption admissible (\textbf{RTO}) découle directement du coût financier et opérationnel d'une panne pour MaisonNova Distribution :
+\begin{itemize}
+    \item \textbf{Boutique en ligne} : en période de pic, une heure de coupure représente \textbf{16\,250~MAD} de chiffre d'affaires direct perdu ($25\text{ cmd/h} \times 650\text{ MAD}$) et jusqu'à $22\,750\text{ MAD/h}$ en heures de pointe, sans compter la dégradation de l'image de marque. Un \textbf{secours à chaud Multi-AZ} s'impose ($\text{RPO} \le 5\text{ min}$, $\text{RTO} \le 5\text{ min}$).
+    \item \textbf{ERP + SQL Server} : pilote les 70\,\% de chiffre d'affaires B2B et la logistique de Settat (45 utilisateurs). Une journée d'arrêt bloque les expéditions et la facturation. Une stratégie de \textbf{veilleuse / restauration rapide sur snapshot} ($\text{RPO} \le 1\text{ h}$ via journaux SQL + $\text{RTO} \le 2\text{ h}$) offre le meilleur rapport coût/risque pour une PME.
+    \item \textbf{Messagerie et Fichiers (SaaS)} : garantis nativement par l'éditeur SaaS en mode \textbf{actif-actif} multi-datacenters ($\text{RPO} \approx 0$, $\text{RTO} < 15\text{ min}$).
+\end{itemize}
+
+Le tableau~\ref{tab:rpo_rto} présente la matrice complète conforme au modèle de l'annexe~A.2 de l'énoncé.
+
+\begin{table}[htbp]
+\centering
+\caption{Objectifs RPO / RTO actuels vs visés et moyens de reprise (Modèle Annexe A.2)}
+\label{tab:rpo_rto}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{2.7cm} L{1.5cm} L{1.7cm} L{1.5cm} L{1.6cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Application} & \color{white}\textbf{RPO act.} & \color{white}\textbf{RTO act.} & \color{white}\textbf{RPO visé} & \color{white}\textbf{RTO visé} & \color{white}\textbf{Stratégie et moyens de reprise} \\
+\midrule
+\textbf{Boutique Web + MySQL} & 7 jours & $> 24$--$48\text{ h}$ (non testé) & $\le 5\text{ min}$ (0 perte tx) & $\le 5\text{ min}$ & \textbf{Secours à chaud (Multi-AZ)} : Auto-scaling 2~AZ derrière ALB + MySQL Managé Multi-AZ (bascule auto $< 2\text{ min}$ + backups 7~j). \\
+\rowcolor{lightgraybg} \textbf{Médias \& Fichiers clients} & 7 jours & $> 24\text{ h}$ & $\approx 0$ (11~neufs) & $< 1\text{ min}$ & \textbf{Actif-actif régional} : Stockage objet standard répliqué sur 3+~AZ avec versioning activé + copie archive. \\
+\textbf{ERP + SQL Server} & 7 jours & $> 48\text{ h}$ (si panne HW) & $\le 1\text{ h}$ & $\le 2\text{ h}$ & \textbf{Sauvegarde \& restauration rapide / Veilleuse} : Snapshots SSD quotidiens + dump logs SQL horaire vers Stockage Objet + AMI/image prête à redéployer en AZ2. \\
+\rowcolor{lightgraybg} \textbf{Serveur RDS} & N/A & N/A & 24~h (stateless) & $\le 1\text{ h}$ & \textbf{Sauvegarde \& redéploiement} : Aucune donnée métier stockée ; image système prête (Golden Image) redéployée par script IaC. \\
+\textbf{Messagerie \& Fichiers} & 7 jours & $> 48\text{ h}$ & $\approx 0$ & $< 15\text{ min}$ & \textbf{Actif-actif (SaaS)} : SLA éditeur $\ge 99,9\,\%$, réplication multi-datacenters + rétention corbeille/versioning 30--90~j. \\
+\rowcolor{lightgraybg} \textbf{Traitements auto} & 24~h & Manuel & 0 message perdu & $< 15\text{ min}$ & \textbf{Résilience asynchrone} : File de messages persistante (rétention 72~h) + Dead-Letter Queue + rejeu automatique. \\
+\textbf{Application Devis} & 7 jours & N/A & --- & --- & \textbf{Retirée} : Données archivées en lecture seule dans l'archivage objet ; usage basculé vers l'ERP. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Estimation des coûts et comparaison avec le TCO (Mission 5)}
+
+\subsection{Chiffrage des ventes perdues lors des coupures des soldes 2026}
+D'après le dossier (\S\,2.5), en période de pic, la boutique enregistre en moyenne \textbf{600 commandes par jour} pour un panier moyen de \textbf{650~MAD}. Les soldes 2026 ont provoqué \textbf{9~heures de coupure totale} (en deux incidents) :
+\begin{align*}
+\text{Chiffre d'affaires journalier en pic} &= 600 \times 650 = 390\,000\text{ MAD/jour}, \\
+\text{Perte horaire moyenne (base uniforme 24~h)} &= \frac{390\,000}{24} = 16\,250\text{ MAD/heure}, \\
+\text{Ventes directes perdues (9~heures d'arrêt)} &= 9 \times 16\,250 = \mathbf{146\,250\text{ MAD}}.
+\end{align*}
+\textit{Analyse de sensibilité :} Si l'on considère de façon plus réaliste que 70\,\% des achats se concentrent sur la plage horaire active de 12~heures (soit $35\text{ commandes/heure}$), la perte directe pendant les 9~heures de coupure atteint \textbf{204\,750~MAD} ($9 \times 35 \times 650$), auxquels s'ajoute l'abandon de paniers causé par la lenteur extrême des pages précédant les coupures.
+
+\subsection{Estimation mensuelle de l'architecture cible (grille du Chapitre 5)}
+Le tableau~\ref{tab:cout_mensuel} détaille poste par poste la facture cloud mensuelle (à la demande) pour un mois normal (10~mois/an) et un mois de pic (2~mois/an : Ramadan et soldes), sur la base stricte de la grille indicative du chapitre~5 et au taux de change retenu de \textbf{1~USD = 10,00~MAD}.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimation mensuelle détaillée de la facture Cloud cible (À la demande, grille Chapitre 5)}
+\label{tab:cout_mensuel}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{L{1.8cm} Y R{1.5cm} C{1.3cm} C{1.2cm} R{1.8cm} R{1.8cm}}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Catégorie} & \color{white}\textbf{Élément (Grille Chap. 5)} & \color{white}\textbf{PU (USD)} & \color{white}\textbf{Qté Norm.} & \color{white}\textbf{Qté Pic} & \color{white}\textbf{Normal (USD)} & \color{white}\textbf{Pic (USD)} \\
+\midrule
+\multirow{5}{*}{\textbf{Calcul}} & VM Linux 2 vCPU / 8 Go (Web HA) & 70,00 & 2 & 4 & 140,00 & 280,00 \\
+ & VM Windows 8 vCPU / 32 Go (ERP) & 560,00 & 1 & 1 & 560,00 & 560,00 \\
+ & Licence SQL Server Standard (8 vCPU) & 700,00 & 1 & 1 & 700,00 & 700,00 \\
+ & VM Windows 4 vCPU / 16 Go (RDS) & 280,00 & 1 & 1 & 280,00 & 280,00 \\
+ & Licences Bureau à Distance (RDS) & 5,00 & 45 & 45 & 225,00 & 225,00 \\
+\midrule
+\rowcolor{lightgraybg} \textbf{Bases} & MySQL managé 2 vCPU/8 Go (2 zones) & 260,00 & 1 & 1 & 260,00 & 260,00 \\
+\midrule
+\multirow{4}{*}{\textbf{Stockage}} & Stockage bloc SSD (Go) & 0,100 & 480 & 480 & 48,00 & 48,00 \\
+ & Instantanés (snapshots) disques (Go) & 0,050 & 480 & 480 & 24,00 & 24,00 \\
+ & Stockage objet standard (Go) & 0,023 & 100 & 100 & 2,30 & 2,30 \\
+ & Stockage d'archivage (Go) & 0,004 & 500 & 500 & 2,00 & 2,00 \\
+\midrule
+\multirow{6}{*}{\textbf{Réseau}} & Répartiteur de charge applicatif & 35,00 & 1 & 1 & 35,00 & 35,00 \\
+ & Passerelle NAT & 40,00 & 1 & 1 & 40,00 & 40,00 \\
+ & Tunnel VPN site à site (Casa + Settat) & 40,00 & 2 & 2 & 80,00 & 80,00 \\
+ & Zone DNS & 2,00 & 1 & 1 & 2,00 & 2,00 \\
+ & Distribution par CDN (80\,\% trafic) & 0,080 & 320 & 1\,200 & 25,60 & 96,00 \\
+ & Transfert sortant Internet (20\,\% trafic) & 0,090 & 80 & 300 & 7,20 & 27,00 \\
+\midrule
+\rowcolor{lightgraybg} \textbf{Divers} & Supervision et journaux (PME) & 30,00 & 1 & 1 & 30,00 & 30,00 \\
+\rowcolor{lightgraybg}  & Fonctions serverless \& file ($<5$) & 5,00 & 1 & 1 & 5,00 & 5,00 \\
+\midrule
+\textbf{SaaS} & Suite bureautique \& messagerie (base) & 6,00 & 60 & 60 & 360,00 & 360,00 \\
+\midrule
+\rowcolor{softblue} \multicolumn{5}{l}{\textbf{TOTAL MENSUEL FACTURE CLOUD (USD / mois)}} & \textbf{3\,106,10} & \textbf{3\,336,30} \\
+\rowcolor{softgreen} \multicolumn{5}{l}{\textbf{TOTAL MENSUEL FACTURE CLOUD (MAD / mois, taux 1 USD = 10 MAD)}} & \textbf{31\,061} & \textbf{33\,363} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La facture cloud annuelle à la demande s'établit donc à :
+\[
+(10 \times 3\,106,10) + (2 \times 3\,336,30) = \mathbf{37\,733,60\text{ USD/an}} = \mathbf{377\,336\text{ MAD/an}}.
+\]
+
+\subsection{Comparaison du TCO annuel : Sur site renouvelé vs Cloud}
+Pour une comparaison rigoureuse du coût total de possession (\textbf{TCO}), nous ajoutons à la facture cloud les dépenses conservées sur site (accès Internet, maintenance éditeur ERP, maintenance réseau locale réduite et part résiduelle de 15\,\% du temps IT sur l'administration cloud/SaaS) et les comparons au scénario «~rester sur site~» intégrant l'amortissement sur 5~ans du devis matériel de $420\,000\text{ MAD}$ ($84\,000\text{ MAD/an}$). Le résultat est présenté dans le tableau~\ref{tab:tco_comp} et illustré par la figure~\ref{fig:graph_tco}.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparaison du TCO annuel et sur 5 ans (MAD)}
+\label{tab:tco_comp}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{Y R{2.3cm} R{2.3cm} R{2.3cm} R{2.3cm}}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Poste de dépense (MAD/an)} & \color{white}\textbf{Sur site (Renouvelé)} & \color{white}\textbf{Cloud (À la dem.)} & \color{white}\textbf{Cloud (Eng. 1 an)} & \color{white}\textbf{Cloud (Eng. 3 ans)} \\
+\midrule
+Amortissement matériel neuf (5 ans) & 84\,000 & 0 & 0 & 0 \\
+\rowcolor{lightgraybg} Licences \& MAJ serveurs sur site & 55\,000 & 0 & 0 & 0 \\
+Facture Cloud (IaaS, PaaS, SaaS) & 0 & 377\,336 & 336\,176 & 312\,656 \\
+\rowcolor{lightgraybg} Maintenance annuelle ERP (Éditeur) & 60\,000 & 60\,000 & 60\,000 & 60\,000 \\
+Électricité \& clim. local serveur & 26\,000 & 0 & 0 & 0 \\
+\rowcolor{lightgraybg} Maintenance matériel \& onduleur & 12\,000 & 4\,000 & 4\,000 & 4\,000 \\
+Accès Internet des deux sites & 30\,000 & 30\,000 & 30\,000 & 30\,000 \\
+\rowcolor{lightgraybg} Temps équipe IT sur serveurs & 144\,000 & 54\,000 & 54\,000 & 54\,000 \\
+\midrule
+\rowcolor{softblue} \textbf{TCO ANNUEL TOTAL (MAD/an)} & \textbf{411\,000} & \textbf{525\,336} & \textbf{484\,176} & \textbf{460\,656} \\
+\rowcolor{softgreen} \textbf{TCO CUMULÉ SUR 5 ANS (MAD)} & \textbf{2\,055\,000} & \textbf{2\,626\,680} & \textbf{2\,420\,880} & \textbf{2\,303\,280} \\
+\textbf{Écart annuel vs Sur site (\%)} & \textit{Référence} & $+27,8\,\%$ & $+17,8\,\%$ & $\mathbf{+12,1\,\%}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{assets/graph_tco.pdf}
+\caption{Comparaison visuelle du TCO annuel par scénario et ventilation de la facture Cloud}
+\label{fig:graph_tco}
+\end{figure}
+
+\subsection{Leviers d'optimisation de la facture Cloud (FinOps)}
+Quatre leviers concrets permettent de réduire significativement la facture cloud :
+\begin{enumerate}
+    \item \textbf{Engagement 1~an ($-35\,\%$) ou 3~ans ($-55\,\%$) sur les VMs fixes} (hors licence SQL et hors pics auto-scaling) : sur une base de VMs fixes de $980\text{ USD/mois}$ ($2\times 70 + 560 + 280$), l'engagement 1~an économise \textbf{41\,160~MAD/an} et l'engagement 3~ans économise \textbf{64\,680~MAD/an}, ramenant le TCO à \textbf{460\,656~MAD/an}.
+    \item \textbf{Extinction automatique (Scheduling) du serveur RDS et de l'ERP hors heures ouvrées} : l'ERP n'est utilisé que de 8h à 19h, 6j/7 ($\approx 286\text{ h/mois}$, soit 39--42\,\% du temps en incluant la clôture mensuelle). Sans engagement, l'arrêt nocturne et dominical du serveur RDS réduit sa facture de $\approx 54\,\%$ (\textbf{-18\,144~MAD/an}), et encore davantage si la facturation SQL horaire est supportée par l'offre choisie.
+    \item \textbf{Cycle de vie du stockage (Tiering)} : limitation des snapshots SSD à 14~jours glissants et bascule automatique des archives de plus de 30~jours vers le stockage d'archivage ($0,004\text{ USD/Go}$) : économie estimée à \textbf{$\approx 4\,500\text{ MAD/an}$}.
+    \item \textbf{Levier stratégique Phase~2 (Horizon 12--18~mois) --- Bascule vers l'ERP SaaS} : une fois les règles «~prix professionnels~» reparamétrées avec l'éditeur, l'ERP SaaS pour 45 utilisateurs coûte $45 \times 110 \times 12 = \mathbf{59\,400\text{ MAD/an}}$ tout compris, en supprimant la VM ERP ($560\text{ USD/m}$), SQL Server ($700\text{ USD/m}$), la VM RDS ($280\text{ USD/m}$), les 45~CALs ($225\text{ USD/m}$) et la maintenance éditeur ($60\,000\text{ MAD/an}$), soit une économie nette supplémentaire de \textbf{$\approx 212\,400\text{ MAD/an}$} et un TCO final de \textbf{248\,256~MAD/an} (\textbf{-39,6\,\%} sous le coût du sur-site !).
+\end{enumerate}
+
+\section{Conclusion financière pour la direction}
+Sur le strict plan comptable à périmètre initial (Phase~1 avec engagement 3~ans), le passage au cloud représente un surcoût modéré de \textbf{49\,656~MAD/an (+12,1\,\%)} par rapport au renouvellement sur site ($460\,656$ contre $411\,000\text{ MAD/an}$). Cependant, ce différentiel est \textbf{immédiatement rentabilisé} dès la première année :
+\begin{itemize}
+    \item il évite un décaissement initial (CAPEX) de \textbf{420\,000~MAD} et préserve la trésorerie ;
+    \item il élimine les pertes liées aux pannes de la boutique en pic, qui ont déjà coûté \textbf{146\,250~MAD} en 2026 (soit près de 3~fois le surcoût annuel du cloud) ;
+    \item il libère \textbf{25\,\% du temps des deux informaticiens} ($90\,000\text{ MAD/an}$ de capacité d'action réallouée aux projets métiers) tout en assurant la conformité à la loi 09-08 et la sécurité des 38\,000 comptes clients ;
+    \item enfin, il ouvre la voie à la Phase~2 (ERP SaaS), qui générera \textbf{plus de 162\,000~MAD/an d'économies nettes} par rapport au maintien sur site.
+\end{itemize}
+L'investissement est donc pleinement justifié et conforme à l'orientation de la direction : \textit{«~payer un peu plus est acceptable si les avantages sont clairs~»}.

@@ -1,0 +1,99 @@
+\chapter[Architecture cible et comparaison (Mission 3)]{Architecture cible et comparaison Avant / Après (Mission 3)}
+
+\section{Conception détaillée de l'architecture cible}
+
+\subsection{Architecture réseau et plan d'adressage IP}
+L'infrastructure cloud est isolée dans un \textbf{Réseau Virtuel Privé (VPC)} dédié au CIDR \texttt{10.10.0.0/16} (distinct des plages locales probables de Casablanca \texttt{192.168.10.0/24} et Settat \texttt{192.168.20.0/24} afin d'éviter tout chevauchement lors du routage VPN). Le VPC s'étend sur \textbf{deux Zones de Disponibilité (AZ1 et AZ2)} et applique une segmentation stricte en trois couches (public, applicatif privé, données privées), synthétisée dans le tableau~\ref{tab:plan_adressage}.
+
+\begin{table}[htbp]
+\centering
+\caption{Plan d'adressage IP du VPC cible (\texttt{10.10.0.0/16}) et interconnexions}
+\label{tab:plan_adressage}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{L{3.8cm} L{2.6cm} L{1.8cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Sous-réseau / Site} & \color{white}\textbf{Plage CIDR} & \color{white}\textbf{Zone (AZ)} & \color{white}\textbf{Ressources hébergées et routage} \\
+\midrule
+\texttt{sub-public-az1} & \texttt{10.10.1.0/24} & AZ1 & Répartiteur ALB (nœud 1), Passerelle NAT, Passerelle VPN IPSec. Route par défaut vers Internet Gateway. \\
+\rowcolor{lightgraybg} \texttt{sub-public-az2} & \texttt{10.10.2.0/24} & AZ2 & Répartiteur ALB (nœud 2) pour haute disponibilité multi-zone. \\
+\texttt{sub-app-az1} & \texttt{10.10.10.0/24} & AZ1 & Instance Web~1 (et~3 en pic), Serveur RDS/RemoteApp, Fonctions Serverless. Sortie Internet via NAT. \\
+\rowcolor{lightgraybg} \texttt{sub-app-az2} & \texttt{10.10.11.0/24} & AZ2 & Instance Web~2 (et~4 en pic), bascule automatique Auto-Scaling. \\
+\texttt{sub-data-az1} & \texttt{10.10.20.0/24} & AZ1 & Base MySQL Managée (Primaire), VM ERP + SQL Server Standard (180~Go SSD). Aucune route Internet. \\
+\rowcolor{lightgraybg} \texttt{sub-data-az2} & \texttt{10.10.21.0/24} & AZ2 & Base MySQL Managée (Réplica synchrone de secours). Aucune route Internet. \\
+LAN Siège Casablanca & \texttt{192.168.10.0/24} & Sur site & 40 postes/imprimantes reliés via Tunnel VPN IPSec~1 (Fibre 200~Mb/s). \\
+\rowcolor{lightgraybg} LAN Entrepôt Settat & \texttt{192.168.20.0/24} & Sur site & 20 postes/imprimantes reliés via Tunnel VPN IPSec~2 (Fibre 50~Mb/s). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Sécurité réseau, règles de filtrage et identités}
+Le principe du \textbf{moindre privilège réseau} interdit toute exposition directe des serveurs Web, du serveur RDS, de l'ERP ou des bases de données sur Internet. Seul le CDN/WAF et l'ALB reçoivent le trafic HTTPS entrant. L'administration des machines est exclusivement effectuée via un service de tunnel sécurisé/Bastion managé authentifié par l'IdP (MFA obligatoire), sans ouvrir les ports SSH (22) ou RDP (3389) sur Internet. Le tableau~\ref{tab:filtrage} détaille les règles de filtrage (Security Groups).
+
+\begin{table}[htbp]
+\centering
+\caption{Matrice des règles de filtrage réseau (Security Groups et Pare-feu)}
+\label{tab:filtrage}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{L{2.9cm} L{2.9cm} L{2.3cm} L{1.4cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Source} & \color{white}\textbf{Destination} & \color{white}\textbf{Protocole/Port} & \color{white}\textbf{Action} & \color{white}\textbf{Justification sécurité} \\
+\midrule
+Internet / CDN & ALB (\texttt{sg-alb}) & TCP 443 (HTTPS) & Autoriser & Trafic clients B2C chiffré TLS~1.3 ; HTTP (80) redirigé vers 443 (ou restreint aux IP du CDN). \\
+\rowcolor{lightgraybg} \texttt{sg-alb} & Web App (\texttt{sg-web}) & TCP 8080 / 80 & Autoriser & Terminaison TLS sur l'ALB ; aucun accès direct aux instances Web depuis Internet. \\
+\texttt{sg-web} & MySQL Managé & TCP 3306 & Autoriser & Accès exclusif des serveurs Web et fonctions serverless à la base MySQL. \\
+\rowcolor{lightgraybg} Sites (VPN IPSec) & RDS (\texttt{sg-rds}) & TCP 3389 (RDP) & Autoriser & Uniquement depuis les IP LAN Casablanca \& Settat via tunnels VPN chiffrés (IPSec IKEv2). \\
+\texttt{sg-rds} & ERP/SQL (\texttt{sg-erp}) & TCP 1433 & Autoriser & Connexion client lourd ERP $\rightarrow$ SQL Server confinée au réseau privé ($< 1\text{ ms}$). \\
+\rowcolor{lightgraybg} Serverless (\texttt{sg-fn}) & ERP/SQL (\texttt{sg-erp}) & TCP 1433 / API & Autoriser & Synchronisation stocks (30 min) et intégration commandes depuis la file de messages. \\
+Bastion / IdP Admin & VMs (\texttt{sg-web}, \texttt{sg-erp}) & SSH 22 / WinRM & Autoriser & Accès d'administration ponctuel avec MFA et enregistrement de session (zéro ouverture publique). \\
+\rowcolor{lightgraybg} Tout trafic non listé & Tous sous-réseaux & Tous ports & \textbf{Refuser} & Politique par défaut \textit{Deny-All} (fermeture stricte de tout flux non justifié). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Calcul, stockage, haute disponibilité et supervision}
+\begin{itemize}
+    \item \textbf{Dimensionnement du calcul justifié par les chiffres de charge (§\,2.4--2.5)} :
+    \begin{itemize}
+        \item \textit{Boutique Web} : \texttt{SRV-WEB} consommait 10\,\% en normal mais saturait à 100\,\% sur 8 cœurs en pic (architecture monolithique avec MySQL et médias locaux). En isolant MySQL et le CDN (80\,\% du trafic), \textbf{2~instances Linux (2~vCPU / 8~Go)} suffisent largement en période normale ($3\,000\text{ visites/j}$) tout en garantissant la redondance sur 2~AZ. En période de pic ($25\,000\text{ visites/j}$), l'auto-scaling monte automatiquement à \textbf{4~instances} (8~vCPU / 32~Go agrégés dédiés uniquement à PHP).
+        \item \textit{ERP + SQL Server} : la charge mesurée est de 15\,\% en moyenne et 45\,\% en pic sur 8 cœurs, avec 28~Go de RAM utilisés. Une \textbf{VM Windows 8~vCPU / 32~Go avec licence SQL Server Standard incluse} couvre exactement le besoin sans surdimensionnement.
+        \item \textit{Serveur RDS/RemoteApp} : une \textbf{VM Windows 4~vCPU / 16~Go} accompagnée de \textbf{45 licences RDS} permet à l'ensemble des utilisateurs ERP (30 au siège + 15 à Settat) de lancer l'ERP à distance avec une latence SQL quasi nulle.
+    \end{itemize}
+    \item \textbf{Stockage par type de donnée} : Stockage bloc SSD (480~Go : 300~Go ERP, 100~Go RDS, $2\times40\text{ Go}$ Web) pour les systèmes et bases SQL ; Stockage objet standard (100~Go) pour les 60~Go de photos/fichiers clients ; Stockage d'archivage (500~Go) pour les sauvegardes mensuelles long terme et journaux conformes ; Suite SaaS pour les 1,2~To de dossiers partagés et 450~Go d'e-mails.
+    \item \textbf{Haute disponibilité (Multi-AZ vs Mono-AZ)} : Conformément à la règle d'or, \textbf{ce qui doit résister à la perte d'une AZ} est la boutique B2C (objectif SLA \textbf{99,9\,\%} : ALB Multi-AZ + 2~instances Web sur AZ1/AZ2 + MySQL Managé Multi-AZ avec réplica synchrone) ainsi que les services SaaS (redondance native éditeur). \textbf{Ce qui n'en a pas besoin en continu} est la VM ERP+SQL (utilisée uniquement 8h--19h, 6j/7) : elle reste en Mono-AZ avec snapshots automatiques quotidiens (réduction de 50\,\% du coût SQL Server par rapport à un cluster Always-On Multi-AZ disproportionné pour une PME).
+    \item \textbf{Supervision et alarmes} : Un module centralisé collecte métriques et journaux avec les seuils d'alerte suivants : CPU Web $> 75\,\%$ pendant 3~min (déclenche l'auto-scaling), latence ALB $> 1,5\text{ s}$ ou taux HTTP~5xx $> 1\,\%$, échec de Health Check d'une cible, espace disque SQL $> 80\,\%$, rupture d'un tunnel VPN IPSec $> 2\text{ min}$, et placement de messages en \textit{Dead-Letter Queue} (DLQ).
+\end{itemize}
+
+\section{Schéma cible et comparaison « Avant / Après »}
+La figure~\ref{fig:schema_cible} reprend exactement la même disposition spatiale que le schéma de l'existant (figure~\ref{fig:schema_existant}) afin de faciliter la comparaison visuelle directe.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{assets/schema_cible.pdf}
+\caption{Schéma de l'architecture cible dans le Cloud (même disposition que l'existant)}
+\label{fig:schema_cible}
+\end{figure}
+
+Le tableau~\ref{tab:avant_apres} synthétise les gains et les points de vigilance induits par cette transformation.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparaison synthétique « Avant / Après » de chaque brique du système}
+\label{tab:avant_apres}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{L{2.5cm} L{3.6cm} Y Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Élément} & \color{white}\textbf{Ce qu'il devient} & \color{white}\textbf{Ce que l'entreprise y gagne} & \color{white}\textbf{Ce qu'elle perd / vigilance} \\
+\midrule
+\textbf{Boutique Web} & 2--4 instances Linux + MySQL Multi-AZ + CDN + Objet & SLA 99,9\,\%, fin des coupures en pic (146~kMAD sauvés), OS patchés, WAF. & Dépendance à la qualité du cache CDN et aux règles de session stateless. \\
+\rowcolor{lightgraybg} \textbf{ERP \& SQL} & VM Win 8 vCPU + SQL inclus + RDS RemoteApp & Plus de lenteurs à Settat, licence SQL légale, matériel neuf illimité. & Coût récurrent élevé de la licence SQL ($700\text{ USD/m}$) jusqu'au passage SaaS. \\
+\textbf{Messagerie \& Fichiers} & Suite SaaS (60 users, formule base) & Fin de la dette de sécurité, accès mobile/Settat fluide, collaboration. & Dépendance à Internet sur site ; nécessité d'obtenir le dossier CNDP F118. \\
+\rowcolor{lightgraybg} \textbf{Annuaire \& LAN} & IdP Cloud (SSO/MFA) + DHCP/DNS sur pare-feu & Authentification moderne (MFA) ; les pare-feu gardent le LAN autonome. & Perte de l'AD local complet (vérifier les GPO postes via MDM/registre). \\
+\textbf{Traitements auto} & Fonctions Serverless + File de messages & Résilience si l'ERP est arrêté ou en maintenance ; traçabilité totale. & Légère adaptation initiale des scripts PHP/CSV existants. \\
+\rowcolor{lightgraybg} \textbf{Sauvegardes} & Backups DB managés + Snapshots + Archivage 3-2-1 & RPO réduit de 7~j à $\le 15\text{ min}$--$24\text{ h}$, protection anti-ransomware hors site. & Discipline requise : exécuter les tests de restauration trimestriels. \\
+\textbf{Équipe IT (2 pers.)} & Temps serveur réduit de 40\,\% à 15\,\% & $90\,000\text{ MAD/an}$ de temps libéré pour le support, la sécurité et le métier. & Montée en compétence nécessaire sur la console Cloud, RDS et FinOps. \\
+\bottomrule
+\end{tabularx}
+\end{table}

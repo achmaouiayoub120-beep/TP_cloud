@@ -1,0 +1,29 @@
+\chapter*{Conclusion générale et sources}
+\addcontentsline{toc}{chapter}{Conclusion générale et sources}
+\markboth{Conclusion générale et sources}{}
+
+\section*{Conclusion générale}
+L'étude de migration conduite pour \textbf{MaisonNova Distribution} démontre qu'une transition vers le cloud n'exige ni une refonte complète coûteuse, ni une complexité opérationnelle hors de portée d'une PME. En respectant strictement la contrainte humaine d'une équipe informatique de \textbf{deux personnes}, l'architecture cible proposée transforme profondément la résilience et la sécurité de l'entreprise :
+\begin{itemize}
+    \item \textbf{Disponibilité et chiffre d'affaires protégés} : la boutique en ligne passe d'un serveur unique saturé (9~heures de coupure et $146\,250\text{ MAD}$ de ventes directes perdues aux soldes 2026) à une architecture élastique Multi-AZ atteignant le SLA de \textbf{99,9\,\%}.
+    \item \textbf{Continuité et sécurité renforcées} : la sauvegarde USB hebdomadaire non testée cède la place à une stratégie 3-2-1 automatisée ($\text{RPO} \le 5\text{ min}$ pour le e-commerce, $\le 1\text{ h}$ pour l'ERP), au chiffrement généralisé KMS, au MFA obligatoire et à la conformité encadrée par la \textbf{loi 09-08} et la \textbf{CNDP (formulaire F118)}.
+    \item \textbf{Maîtrise financière et feuille de route claire} : avec un engagement sur 3~ans, le surcoût initial de Phase~1 est contenu à \textbf{+12,1\,\%} ($460\,656$ vs $411\,000\text{ MAD/an}$), largement compensé par l'évitement des pannes et des $420\,000\text{ MAD}$ de CAPEX matériel, tout en ouvrant la voie à une économie nette de près de \textbf{40\,\%} en Phase~2 lors du passage à l'ERP SaaS.
+\end{itemize}
+
+\section*{Références et sources citées (Mission 2 \& Cadre réglementaire)}
+\begin{enumerate}
+    \item \textbf{Loi n°~09-08 et Commission Nationale de Contrôle de la Protection des Données à Caractère Personnel (CNDP)} : textes réglementaires, articles 43 et 44 sur les transferts internationaux de données et formulaire de demande de transfert \textbf{F118} --- \url{https://www.cndp.ma}.
+    \item \textbf{Oracle Cloud Infrastructure (OCI) --- Région publique au Maroc (Casablanca / Settat)} : partenariat avec \textbf{N+ONE Datacenters} pour l'hébergement de régions cloud publiques au Maroc --- \url{https://www.oracle.com/news/}.
+    \item \textbf{inwi Business --- inwi Cloud Souverain} : offres VDC, VPS, BaaS et DRaaS sur datacenters certifiés Tier~III et ISO~27001 au Maroc --- \url{https://www.inwi.ma/business}.
+    \item \textbf{Atlas Cloud Services} : services de cloud souverain et d'infrastructure haute performance (écosystème UM6P / CDG, Benguérir) --- \url{https://www.atlascloudservices.com}.
+    \item \textbf{Amazon Web Services (AWS) --- AWS Wavelength à Casablanca} : infrastructure Edge en partenariat avec Orange Maroc reliée à la région Europe (Paris) --- \url{https://aws.amazon.com/wavelength/}.
+    \item \textbf{Cadres méthodologiques} : \textit{AWS Well-Architected Framework} (6 piliers), méthodologie \textit{Twelve-Factor App} (\url{https://12factor.net}) et stratégie de migration \textit{7 R}.
+\end{enumerate}
+
+\section*{Liste des livrables joints au dossier}
+\begin{itemize}
+    \item \texttt{Rapport\_Migration\_Cloud\_MaisonNova.pdf} (présent rapport complet avec sources LaTeX dans \texttt{rapport\_latex/}).
+    \item \texttt{Schema\_Architecture\_Existant.pdf} et \texttt{.png} (Mission~0 --- livrable séparé).
+    \item \texttt{Schema\_Architecture\_Cible.pdf} et \texttt{.png} (Mission~3 --- livrable séparé).
+    \item \texttt{Tableau\_Couts\_TCO\_MaisonNova.xlsx} (Mission~5 --- classeur tableur multi-onglets avec formules dynamiques).
+\end{itemize}

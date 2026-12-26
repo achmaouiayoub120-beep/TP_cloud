@@ -1,0 +1,126 @@
+% ==================== PAGE DE GARDE ====================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+
+% Logo officiel de l'école (EST Sidi Bennour - Université Chouaïb Doukkali)
+\vspace*{-0.6cm}
+\includegraphics[width=\textwidth]{assets/logo_est_sb.png}
+
+\vspace{0.5cm}
+{\color{navy}\rule{\textwidth}{1.8pt}}
+\vspace{0.35cm}
+
+{\large\sffamily\bfseries\color{navy} \MakeUppercase{\NomUniversite}}\\
+\vspace{0.15cm}
+{\large\sffamily\color{tealc} \NomEtablissement}
+
+\vspace{0.8cm}
+{\sffamily\normalsize\color{slatec} \NomFiliere}\\
+\vspace{0.15cm}
+{\sffamily\normalsize\bfseries\color{navy} \NomModule}
+
+\vspace{1.3cm}
+
+% Bloc Titre Principal
+\begin{tcolorbox}[
+    enhanced,
+    colback=navy,
+    colframe=navy,
+    arc=4pt,
+    boxrule=0pt,
+    top=16pt, bottom=16pt, left=14pt, right=14pt
+]
+\begin{center}
+{\sffamily\small\color{tealc!50!white}\bfseries COMPTE RENDU D'ATELIER PROFESSIONNEL \& ACADÉMIQUE}\\[0.45cm]
+{\sffamily\Huge\bfseries\color{white} Migration vers le Cloud}\\[0.45cm]
+{\sffamily\large\color{white!90} Du système sur site d'une PME à son architecture cible dans le Cloud}\\[0.3cm]
+{\sffamily\normalsize\itshape\color{tealc!35!white} Étude de cas : MaisonNova Distribution (Siège Casablanca \& Entrepôt Settat)}
+\end{center}
+\end{tcolorbox}
+
+\vspace{1.0cm}
+
+% Sous-titre synthétique des missions couvertes
+{\sffamily\small\color{slatec}
+Audit de l'existant (Mission 0) $\bullet$ Stratégies 7\,R (Mission 1) $\bullet$ Région \& Conformité Loi 09-08 (Mission 2)\\
+Architecture cible \& Comparaison (Mission 3) $\bullet$ PRA/RTO-RPO \& TCO FinOps (Missions 4--5)\\
+Plan de migration, Well-Architected \& Multi-Cloud (Missions 6--8) $\bullet$ Volets Cybersécurité \& Développement Web
+}
+
+\vfill
+
+% Encadré Auteur / Encadrant
+\begin{tcolorbox}[
+    enhanced,
+    colback=lightgraybg,
+    colframe=navy!60,
+    arc=3pt,
+    boxrule=0.8pt,
+    top=10pt, bottom=10pt, left=14pt, right=14pt
+]
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{L{4.5cm} Y}
+\textbf{\sffamily\color{navy} Réalisé par :} & \sffamily\bfseries \NomEtudiant \\
+\textbf{\sffamily\color{navy} Encadré par :} & \sffamily\bfseries \NomProfesseur \quad (\texttt{abdelali.saidi@gmail.com}) \\
+\textbf{\sffamily\color{navy} Établissement :} & \sffamily \NomEtablissement\ (\NomUniversite) \\
+\textbf{\sffamily\color{navy} Parcours traités :} & \sffamily Volet Cybersécurité (\S\,4.1) \& Volet Développement Web (\S\,4.2) \\
+\textbf{\sffamily\color{navy} Année universitaire :} & \sffamily \AnneeUniv \\
+\end{tabularx}
+\end{tcolorbox}
+
+\vspace{0.6cm}
+{\color{tealc}\rule{\textwidth}{1.2pt}}\\
+\vspace{0.2cm}
+{\sffamily\footnotesize\color{slatec} Rapport remis le 26 décembre 2026 --- Sidi Bennour, Maroc}
+
+\end{center}
+\end{titlepage}
+
+% ==================== RESUME EXECUTIF & SUPPOSITIONS ====================
+\chapter*{Résumé exécutif et liste des suppositions}
+\addcontentsline{toc}{chapter}{Résumé exécutif et liste des suppositions}
+\markboth{Résumé exécutif et suppositions}{}
+
+\section*{Synthèse décisionnelle pour la direction}
+Ce rapport présente l'étude complète de migration vers le cloud du système d'information de \textbf{MaisonNova Distribution}, une PME marocaine comptant \textbf{60 collaborateurs} répartis entre le siège de Casablanca (40 personnes) et l'entrepôt de Settat (20 personnes), et s'appuyant sur une équipe informatique restreinte de \textbf{deux informaticiens}.
+
+L'audit de l'infrastructure actuelle (Mission~0) met en évidence une vulnérabilité critique : les trois serveurs physiques (\texttt{SRV-VIRT}, \texttt{SRV-ERP}, \texttt{SRV-WEB}) sont hors garantie depuis 2024, les systèmes de messagerie et Linux ne reçoivent plus de correctifs de sécurité, la sauvegarde repose uniquement sur un disque USB local sans copie hors site ni test de restauration depuis deux ans ($\text{RPO} = 7$~jours), et la boutique en ligne (\textbf{30\,\% du chiffre d'affaires}) a subi \textbf{9~heures de coupure} lors des soldes 2026, entraînant une perte directe estimée à \textbf{146\,250~MAD} (jusqu'à \textbf{204\,750~MAD} en heures de pointe).
+
+Conformément à la \textbf{règle d'or} de l'atelier --- concevoir une architecture dimensionnée pour la PME et maintenable par deux informaticiens --- nous préconisons une \textbf{stratégie pragmatique hybride (Cloud Public + SaaS)} :
+\begin{itemize}
+    \item \textbf{Retrait} de l'ancienne application de devis (doublon de l'ERP depuis 2023) ;
+    \item \textbf{Adoption SaaS} pour la messagerie (60 boîtes, 450~Go), le partage de fichiers (1,2~To) et l'annuaire fédéré SSO/MFA ;
+    \item \textbf{Re-plateforme} de la boutique en ligne derrière un répartiteur de charge, un CDN, un auto-scaling Linux (2 à 4 instances), une base MySQL managée Multi-AZ ($\text{SLA} \ge 99,9\,\%$) et un stockage objet, avec découplage serverless des flux vers l'ERP ;
+    \item \textbf{Réhébergement maîtrisé} de l'ERP sur VM Windows avec licence SQL Server incluse et serveur Bureau à Distance (RDS/RemoteApp), préservant le module sur mesure «~prix professionnels~» vital pour les 70\,\% de chiffre d'affaires B2B et supprimant les lenteurs de l'entrepôt de Settat.
+\end{itemize}
+
+Sur le plan financier (Mission~5), le maintien sur site avec renouvellement matériel s'élève à \textbf{411\,000~MAD/an} (hors coût des pannes). L'architecture cloud cible représente \textbf{525\,336~MAD/an} à la demande, ramenés à \textbf{460\,656~MAD/an} avec un engagement de 3~ans (\textbf{+12,1\,\%} pour une haute disponibilité 99,9\,\%, zéro panne en période de pic et une économie de 25\,\% du temps d'administration IT). En Phase~2 (horizon 12--18~mois), le basculement vers l'ERP SaaS après adaptation des règles de tarification B2B ramènerait le TCO total à \textbf{248\,256~MAD/an} (\textbf{-39,6\,\%} par rapport au maintien sur site).
+
+\section*{Liste consolidée des suppositions retenues}
+Conformément aux règles du jeu (\S\,1.2 de l'énoncé), toute donnée absente du dossier fait l'objet d'une hypothèse explicite, réaliste et documentée dans le tableau~\ref{tab:suppositions}.
+
+\begin{table}[htbp]
+\centering
+\caption{Liste des suppositions techniques, réglementaires et financières retenues}
+\label{tab:suppositions}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{4.2cm} L{3.0cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Paramètre} & \color{white}\textbf{Valeur retenue} & \color{white}\textbf{Justification} \\
+\midrule
+Taux de change USD/MAD & 1~USD = 10,00~MAD & Taux pédagogique arrondi facilitant la comparaison avec les coûts locaux en MAD. \\
+\rowcolor{lightgraybg} Répartition annuelle de charge & 10 mois normaux + 2 mois de pic & L'énoncé (\S\,2.5) précise que Ramadan et les soldes durent environ deux mois au total. \\
+Répartition trafic sortant & 80\,\% CDN / 20\,\% direct & Les catalogues produits, images et CSS/JS (80\,\%) sont cachés par le CDN ; le checkout/API (20\,\%) sort en direct. \\
+\rowcolor{lightgraybg} Hypothèse perte Soldes 2026 & 600 cmd/j sur 24h (sensibilité sur 12h) & Calcul uniforme de base ($25\text{ cmd/h} \times 9\text{ h} \times 650\text{ MAD} = 146\,250\text{ MAD}$) complété par un scénario pointe ($35\text{ cmd/h}$). \\
+Licences bureautiques postes & Déjà acquises sur les 55 postes Windows & Permet de retenir la \textit{formule de base} SaaS (6~USD/u/m) incluant messagerie, fichiers et annuaire. \\
+\rowcolor{lightgraybg} Dimensionnement stockage bloc & 480~Go SSD (ERP 300, RDS 100, Web $2\times40$) & Couvre les 180~Go de base SQL avec $+15\,\%$/an sur 2--3 ans + OS Windows/Linux. \\
+Archivage & 500~Go en stockage d'archivage & Couvre les sauvegardes mensuelles long terme et l'archivage des journaux (1~an) pour la Loi 09-08. \\
+\rowcolor{lightgraybg} Temps IT sur serveurs (Cloud) & 15\,\% (vs 40\,\% sur site) & Le SaaS et le managé suppriment la maintenance matérielle, le patching OS Web/Mail et les sauvegardes USB. \\
+Maintenance matérielle locale & 4\,000~MAD/an (vs 12\,000~MAD/an) & Conservation uniquement des pare-feu, switchs, bornes Wi-Fi et petits onduleurs réseau locaux. \\
+\rowcolor{lightgraybg} Licences RDS & 45 utilisateurs (tous les users ERP) & Évite les conflits de sessions et garantit un accès uniforme pour les 30 utilisateurs siège + 15 entrepôt. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\clearpage

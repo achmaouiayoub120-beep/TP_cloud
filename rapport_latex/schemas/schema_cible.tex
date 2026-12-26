@@ -1,0 +1,174 @@
+\documentclass[tikz,border=14pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.misc,calc,backgrounds}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{slate}{HTML}{475569}
+\definecolor{sitebg}{HTML}{F8FAFC}
+\definecolor{pubbg}{HTML}{ECFEFF}
+\definecolor{privbg}{HTML}{EFF6FF}
+\definecolor{databg}{HTML}{F0FDF4}
+\definecolor{saasbg}{HTML}{F5F3FF}
+\definecolor{teal}{HTML}{0D9488}
+\definecolor{greenok}{HTML}{15803D}
+\definecolor{purplec}{HTML}{6D28D9}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{internetbg}{HTML}{F0FDFA}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\sffamily\footnotesize,
+    >=Stealth,
+    sitebox/.style={draw=navy, line width=1.1pt, rounded corners=6pt, fill=sitebg, inner sep=10pt},
+    vpcbox/.style={draw=teal!90!black, line width=1.2pt, rounded corners=6pt, fill=white, inner sep=12pt},
+    subbox/.style={draw=navy!60, line width=0.8pt, dashed, rounded corners=4pt, inner sep=8pt},
+    cnode/.style={draw=slate!75, line width=0.75pt, rounded corners=3pt, fill=white, align=center, minimum width=3.1cm, minimum height=0.95cm, font=\sffamily\scriptsize},
+    oknode/.style={draw=greenok, line width=0.9pt, rounded corners=3pt, fill=databg, align=center, minimum width=3.1cm, minimum height=0.95cm, font=\sffamily\scriptsize},
+    saasnode/.style={draw=purplec, line width=0.9pt, rounded corners=4pt, fill=saasbg, align=center, minimum width=10.6cm, minimum height=0.95cm, font=\sffamily\scriptsize},
+    netnode/.style={draw=slate, line width=0.8pt, rounded corners=3pt, fill=white, align=center, inner sep=5pt, font=\sffamily\scriptsize},
+    fw/.style={draw=greenok, line width=0.9pt, fill=databg, rounded corners=3pt, align=center, inner sep=5pt, font=\sffamily\scriptsize\bfseries},
+    flow/.style={->, line width=0.95pt, draw=navy},
+    vpnflow/.style={<->, line width=1.1pt, draw=greenok},
+    secflow/.style={<->, line width=0.9pt, draw=purplec, densely dashed}
+]
+
+% ==================== TITRE ====================
+\node[font=\sffamily\large\bfseries, text=navy] at (10.2, 14.3)
+    {Architecture Cible dans le Cloud --- MaisonNova Distribution};
+\node[font=\sffamily\footnotesize, text=slate] at (10.2, 13.75)
+    {Cloud Public (Région Europe Sud/Ouest + CNDP F118) + SaaS --- Haute Disponibilité 99,9\% gérée par 2 informaticiens};
+
+% ==================== INTERNET, DNS, CDN (y = 11.9) ====================
+\node[netnode, minimum width=3.6cm] (clients) at (2.2, 12.4)
+    {\textbf{Clients Boutique B2C}\\38 000 comptes (HTTPS / TLS 1.3)};
+\node[netnode, minimum width=3.6cm] (psp) at (2.2, 11.1)
+    {\textbf{Prestataire de Paiement (PSP)}\\API chiffrée (secrets en coffre)};
+
+\node[draw=teal, line width=1.2pt, rounded corners=14pt, fill=internetbg,
+      minimum width=4.4cm, minimum height=1.35cm, align=center] (internet) at (8.2, 11.8)
+    {\textbf{Internet \& Zone DNS}\\Protection DDoS + Routage};
+
+\node[oknode, minimum width=3.8cm, minimum height=1.2cm] (cdn) at (13.6, 11.8)
+    {\textbf{Distribution CDN + WAF}\\Cache statique (80\% trafic)\\Terminaison TLS en bordure};
+
+% ==================== SITE 2 : ENTREPOT SETTAT (Gauche milieu) ====================
+\node[netnode, minimum width=3.6cm] (settat_users) at (2.2, 7.6)
+    {\textbf{20 Employés Entrepôt}\\15 postes en \textbf{RemoteApp / RDS}\\(Latence SQL éliminée)};
+\node[netnode, minimum width=3.6cm] (settat_lan) at (2.2, 6.2)
+    {Switchs + Wi-Fi + Imprimantes\\DHCP/DNS local sur pare-feu};
+\node[fw, minimum width=1.9cm] (fw_settat) at (5.3, 6.9)
+    {Pare-feu\\Settat\\50 Mb/s};
+
+\begin{scope}[on background layer]
+\node[sitebox, fit=(settat_users)(settat_lan)(fw_settat)] (box_settat) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\small\bfseries, text=navy, fill=white, inner sep=2pt]
+    at ($(box_settat.north west)+(0.15,-0.15)$) {Site 2 : Entrepôt Settat};
+
+% ==================== SITE 1 : SIEGE CASABLANCA (Gauche bas) ====================
+\node[netnode, minimum width=3.6cm] (casa_users) at (2.2, 3.2)
+    {\textbf{40 Employés Siège}\\30 postes ERP via RDS + SaaS\\2 IT (15\% admin managée)};
+\node[netnode, minimum width=3.6cm] (casa_lan) at (2.2, 1.6)
+    {Switchs, Wi-Fi, Imprimantes\\DHCP/Print local sur pare-feu\\\textcolor{greenok}{\textbf{0 serveur physique critique}}};
+\node[fw, minimum width=1.9cm] (fw_casa) at (5.3, 2.4)
+    {Pare-feu\\Casablanca\\200 Mb/s};
+
+\begin{scope}[on background layer]
+\node[sitebox, fit=(casa_users)(casa_lan)(fw_casa)] (box_casa) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\small\bfseries, text=navy, fill=white, inner sep=2pt]
+    at ($(box_casa.north west)+(0.15,-0.15)$) {Site 1 : Siège Casablanca};
+
+% ==================== REGION CLOUD : VPC 10.10.0.0/16 (Droite) ====================
+% Sous-reseaux Publics (y = 8.9)
+\node[cnode, fill=pubbg] (alb) at (10.5, 8.9)
+    {\textbf{Répartiteur ALB (Multi-AZ)}\\HTTPS (443) + Health Checks};
+\node[cnode, fill=pubbg] (nat) at (14.2, 8.9)
+    {\textbf{Passerelle NAT}\\Sortie Internet sous-réseaux privés};
+\node[cnode, fill=pubbg] (vpngw) at (17.9, 8.9)
+    {\textbf{Passerelle VPN IPSec}\\2 Tunnels (Casa + Settat)};
+
+\begin{scope}[on background layer]
+\node[subbox, fill=pubbg!45, fit=(alb)(nat)(vpngw)] (sub_pub) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\scriptsize\bfseries, text=teal!80!black, fill=white, inner sep=2pt]
+    at ($(sub_pub.north west)+(0.15,-0.12)$) {Sous-réseaux Publics (10.10.1.0/24 AZ1 \& 10.10.2.0/24 AZ2)};
+
+% Sous-reseaux Prives Applicatifs (y = 6.35)
+\node[oknode, minimum width=3.5cm] (web_asg) at (10.5, 6.35)
+    {\textbf{Boutique Web (Auto-Scaling)}\\2 à 4 VMs/Conteneurs Linux\\(2 vCPU, 8 Go) sur AZ1 \& AZ2};
+\node[cnode, minimum width=3.3cm] (rds_srv) at (14.3, 6.35)
+    {\textbf{Serveur RDS / RemoteApp}\\VM Win (4 vCPU, 16 Go)\\45 CALs (accès ERP chiffré)};
+\node[cnode, minimum width=3.3cm] (serverless) at (17.9, 6.35)
+    {\textbf{Serverless + File Messages}\\Sync stocks (30 min) +\\Commandes nuit + Rapport};
+
+\begin{scope}[on background layer]
+\node[subbox, fill=privbg!60, fit=(web_asg)(rds_srv)(serverless)] (sub_app) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\scriptsize\bfseries, text=navy, fill=white, inner sep=2pt]
+    at ($(sub_app.north west)+(0.15,-0.12)$) {Sous-réseaux Privés Applicatifs (10.10.10.0/24 AZ1 \& 10.10.11.0/24 AZ2)};
+
+% Sous-reseaux Prives Donnees (y = 3.85)
+\node[oknode, minimum width=4.8cm] (mysql_ha) at (11.2, 3.85)
+    {\textbf{MySQL Managé Multi-AZ (AZ1 + AZ2)}\\2 vCPU, 8 Go | Réplication synchrone + Backups 7j\\(Base boutique 15 Go + Sessions externalisées)};
+\node[cnode, minimum width=5.4cm] (erp_sql) at (16.8, 3.85)
+    {\textbf{VM ERP + SQL Server Standard (AZ1)}\\VM Win (8 vCPU, 32 Go) + Licence SQL incluse\\Base 180 Go SSD + Snapshots + Module Prix Pro};
+
+\begin{scope}[on background layer]
+\node[subbox, fill=databg!50, fit=(mysql_ha)(erp_sql)] (sub_data) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\scriptsize\bfseries, text=greenok, fill=white, inner sep=2pt]
+    at ($(sub_data.north west)+(0.15,-0.12)$) {Sous-réseaux Privés Données (10.10.20.0/24 AZ1 \& 10.10.21.0/24 AZ2 --- Isolés d'Internet)};
+
+% Services Managés & Gouvernance (y = 1.6)
+\node[oknode, minimum width=3.4cm] (obj_store) at (10.5, 1.6)
+    {\textbf{Stockage Objet \& Archivage}\\Médias 60 Go + Archives 500 Go\\Règle 3-2-1 hors site};
+\node[cnode, minimum width=3.3cm] (kms_sec) at (14.2, 1.6)
+    {\textbf{Coffre Secrets \& KMS}\\Clés chiffrement + Clés PSP\\Rotation \& Zéro secret en dur};
+\node[cnode, minimum width=3.3cm] (monitoring) at (17.9, 1.6)
+    {\textbf{Supervision \& Journaux}\\Métriques CPU/Latence + Audit\\5+ Alarmes sécurité (SIEM)};
+
+% Suite SaaS externe (y = -0.35)
+\node[saasnode] (saas_suite) at (14.2, -0.35)
+    {\textbf{Suite Bureautique \& Messagerie SaaS (60 utilisateurs --- Formule de base)}\\Messagerie managée (450 Go) + Stockage collaboratif (1,2 To) + \textbf{Annuaire Cloud IdP (SSO + MFA)} | \textcolor{amber}{Devis retiré (VM DEVIS supprimée)}};
+
+\begin{scope}[on background layer]
+\node[vpcbox, fit=(sub_pub)(sub_app)(sub_data)(obj_store)(kms_sec)(monitoring)] (vpc_box) {};
+\end{scope}
+\node[anchor=south west, font=\sffamily\small\bfseries, text=teal!80!black, fill=white, inner sep=2pt]
+    at ($(vpc_box.north west)+(0.2,-0.15)$) {Région Cloud (Europe Sud/Ouest --- VPC 10.10.0.0/16 sur 2 Zones de Disponibilité)};
+
+% ==================== FLUX PRINCIPAUX ====================
+\draw[flow] (clients.east) -- node[above, font=\sffamily\tiny\bfseries] {HTTPS} ($(internet.west)+(0,0.25)$);
+\draw[<->, line width=0.85pt, draw=teal] (psp.east) -- node[below, font=\sffamily\tiny] {Paiement TLS} ($(internet.west)+(0,-0.25)$);
+\draw[flow] (internet.east) -- node[above, font=\sffamily\tiny\bfseries] {DNS} (cdn.west);
+\draw[flow] (cdn.south) -- ++(0,-0.55) -| (alb.north);
+
+% ALB -> Web -> MySQL & Object Storage
+\draw[flow] (alb.south) -- (web_asg.north);
+\draw[flow] (web_asg.south) -- ++(0,-0.4) -| ($(mysql_ha.north)+(-0.7,0)$);
+\draw[flow] ($(web_asg.west)+(0,-0.15)$) -- ++(-0.35,0) |- (obj_store.west);
+
+% Web -> Serverless -> ERP
+\draw[<->, line width=0.85pt, draw=amber] ($(web_asg.north)+(0.9,0)$) -- ++(0,0.25) -| ($(serverless.north)+(-0.6,0)$);
+\draw[->, line width=0.85pt, draw=amber] (serverless.south) -- ++(0,-0.4) -| ($(erp_sql.north)+(1.1,0)$);
+
+% VPN Sites -> Passerelle VPN
+\draw[vpnflow] (fw_settat.east) -- (7.2, 6.9) -- (7.2, 10.55) -| node[pos=0.48, above, font=\sffamily\tiny\bfseries, text=greenok, fill=white, inner sep=1pt] {Tunnels VPN IPSec (Casablanca + Settat $\rightarrow$ RDS/ERP)} (vpngw.north);
+\draw[vpnflow] (fw_casa.east) -- (7.5, 2.4) -- (7.5, 10.55);
+\draw[flow] (settat_users.east) -- (fw_settat.west);
+\draw[flow] (casa_users.east) -- (fw_casa.west);
+
+% VPN -> RDS -> ERP SQL
+\draw[->, line width=0.85pt, draw=greenok] ($(vpngw.south)+(-0.8,0)$) -- ++(0,-0.45) -| (rds_srv.north);
+\draw[<->, line width=0.95pt, draw=navy] (rds_srv.south) -- ++(0,-0.45) -| node[pos=0.25, above, font=\sffamily\tiny\bfseries, fill=white, inner sep=1pt] {SQL privé (< 1 ms)} ($(erp_sql.north)+(-1.1,0)$);
+
+% SaaS & IdP MFA (part de box_casa.south sans traverser casa_lan !)
+\draw[secflow] (box_casa.south) |- node[pos=0.72, below, font=\sffamily\tiny\bfseries, text=purplec] {HTTPS + SSO/MFA (Messagerie \& Fichiers)} (saas_suite.west);
+
+\end{tikzpicture}
+\end{document}

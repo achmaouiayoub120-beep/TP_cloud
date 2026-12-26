@@ -1,0 +1,81 @@
+\chapter{Volet Parcours Cybersécurité (\S\,4.1)}
+
+\section{Gouvernance des identités et des accès (IAM)}
+
+\subsection{Sécurisation du compte racine et bonnes pratiques d'authentification}
+Le compte racine (\textit{Root Account} / Propriétaire d'organisation) possède des privilèges illimités sur l'infrastructure cloud et la facturation. Sa sécurisation obéit à quatre règles strictes :
+\begin{enumerate}
+    \item \textbf{Verrouillage du compte racine} : après l'initialisation initiale (création de la structure de comptes et des premiers administrateurs), le compte racine n'est \textbf{jamais utilisé au quotidien}. L'adresse e-mail associée est une boîte de gouvernance dédiée (et non un e-mail personnel) et ses identifiants sont conservés dans un coffre physique/numérique d'urgence sous contrôle de la direction.
+    \item \textbf{Authentification multifacteur (MFA) universelle} : une MFA matérielle (clé FIDO2/WebAuthn) ou TOTP double est imposée sur le compte racine et une MFA est rendue \textbf{obligatoire} par politique IAM pour l'ensemble des utilisateurs cloud (administrateurs, développeur, prestataire, comptable) et des utilisateurs SaaS/RDS.
+    \item \textbf{Zéro clé d'accès permanente (Access Keys)} : aucune clé statique de longue durée (\texttt{AKIA...}) n'est générée pour les humains ou les applications. Les utilisateurs humains se connectent via l'\textbf{IdP Cloud (SSO)} avec des jetons temporaires à durée limitée (ex. 4 à 8~heures). Les instances Web et fonctions serverless utilisent exclusivement des \textbf{rôles IAM assumés dynamiquement} (jetons rotatifs). Le pipeline CI/CD s'authentifie par fédération \textbf{OIDC} sans secret permanent.
+    \item \textbf{Principe du moindre privilège et élévation ponctuelle} : chaque profil dispose uniquement des permissions strictement nécessaires à son rôle, appliquées via des groupes et rôles dédiés (tableau~\ref{tab:iam_acces}).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Matrice des accès IAM au compte Cloud selon le moindre privilège}
+\label{tab:iam_acces}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{2.8cm} L{3.3cm} L{3.1cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Profil utilisateur} & \color{white}\textbf{Périmètre autorisé} & \color{white}\textbf{Rôle IAM attribué} & \color{white}\textbf{Restrictions et contrôles} \\
+\midrule
+\textbf{Administrateurs IT} (Responsable IT) & Ensemble du compte (VPC, VMs, DB, Logs, IAM) & \texttt{OrgAdmin} (via SSO + MFA obligatoire) & Pas d'accès en clair aux secrets PSP ni modification/suppression des journaux d'audit immuables. \\
+\rowcolor{lightgraybg} \textbf{Technicien support} (2e informaticien) & Supervision, gestion RDS, reboot VMs, SaaS users & \texttt{Operator-Support} (Lecture/Action bornée) & Pas de suppression de bases de données, pas de modification des règles pare-feu/VPC ni de gestion IAM racine. \\
+\textbf{Prestataire web externe} & Environnement de test (Staging) + métriques Web & \texttt{Web-Staging-Maintainer} (accès temporaire) & Accès production bloqué (lecture logs anonymisés uniquement), accès restreint dans le temps (expiration auto), pas d'accès ERP ni données B2C réelles. \\
+\rowcolor{lightgraybg} \textbf{Développeur} (Boutique PHP) & Dépôt Git, Registre images, Staging, lecture logs app & \texttt{Dev-Builder-Staging} & Déploiement en production effectué uniquement par le pipeline CI/CD après approbation ; aucun accès direct aux bases de prod. \\
+\textbf{Comptable} & Portail facturation et budgets Cloud uniquement & \texttt{Billing-ReadOnly} & Aucun accès aux ressources techniques (VMs, réseaux, bases de données, stockage objet ou secrets). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Chiffrement des données et gestion des secrets}
+Toutes les données sensibles et personnelles sont protégées au repos (algorithme \textbf{AES-256}) et en transit (\textbf{TLS~1.3} ou \textbf{IPSec IKEv2/AES-GCM}). Les clés de chiffrement sont gérées via le service \textbf{KMS} managé (clés gérées par le client avec rotation annuelle automatique pour les données sensibles). Les secrets applicatifs (mots de passe SQL/MySQL, clés API du prestataire de paiement marocain PSP) sont stockés exclusivement dans un \textbf{Coffre de Secrets (Secrets Manager)} avec rotation périodique et audit de chaque lecture, et ne figurent jamais en clair dans le code PHP ni sur Git. Le tableau~\ref{tab:chiffrement} synthétise ce dispositif.
+
+\begin{table}[htbp]
+\centering
+\caption{Politique de chiffrement et de gestion des clés et secrets}
+\label{tab:chiffrement}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.8cm} L{2.8cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Donnée / Flux} & \color{white}\textbf{Au repos} & \color{white}\textbf{En transit} & \color{white}\textbf{Gestion des clés \& stockage secrets} \\
+\midrule
+Base MySQL (38\,000 comptes B2C) & AES-256 (volumes DB + backups auto) & TLS~1.2/1.3 forcé entre Web et MySQL & Clé dédiée dans KMS (rotation annuelle) ; mot de passe BDD stocké dans Secrets Manager (rotation 90~j). \\
+\rowcolor{lightgraybg} Base SQL Server \& Disques (180 Go ERP) & AES-256 (chiffrement volume + TDE/backup) & TLS~1.2/1.3 entre RDS et SQL Server ; trafic VPN IPSec & Clé KMS managée ; compte de service ERP stocké dans Secrets Manager. \\
+Photos produits \& fichiers clients & AES-256 (SSE-KMS) sur Stockage Objet & HTTPS / TLS~1.3 via CDN et URLs pré-signées & Clé KMS dédiée au bucket ; blocage strict de l'accès public direct (OAC). \\
+\rowcolor{lightgraybg} Clés API PSP marocain & Chiffrées AES-256 dans Secrets Manager & HTTPS / TLS~1.3 vers passerelle PSP & Injectées dynamiquement au runtime via rôle IAM (jamais dans \texttt{.env} sur disque ou Git). \\
+Messagerie \& Fichiers SaaS & AES-256 + chiffrement côté service & HTTPS / TLS~1.3 + SMTPS/STARTTLS & Clés gérées par l'éditeur SaaS (conformité ISO~27001 / SOC~2). \\
+\rowcolor{lightgraybg} Journaux d'audit & Chiffrés AES-256 (Object Lock / WORM) & TLS~1.3 vers puits de logs centralisé & Stockage immuable (empêche l'effacement même par un administrateur compromis). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Plan de journalisation, rétention et détection d'incidents}
+La détection rapide des menaces repose sur la centralisation des journaux dans un puits dédié isolé et immuable :
+\begin{itemize}
+    \item \textbf{Journaux d'audit du compte} : traçabilité de tous les appels d'API cloud, connexions SSO/MFA, modifications IAM et lectures du coffre de secrets (conservation \textbf{90~jours à chaud} puis \textbf{1~an en stockage d'archivage} pour enquête médico-légale et conformité).
+    \item \textbf{Journaux réseau (VPC Flow Logs \& WAF)} : flux acceptés/rejetés entre sous-réseaux, requêtes bloquées par le WAF et connexions VPN (conservation \textbf{30~jours à chaud} + \textbf{6~mois archivés}).
+    \item \textbf{Journaux applicatifs et système} : logs HTTP/PHP (`stdout`), erreurs SQL, ouvertures de sessions RDS et exécutions des fonctions serverless (conservation \textbf{30~jours à chaud} + \textbf{1~an archivés} pour les accès aux données personnelles).
+\end{itemize}
+
+Six \textbf{alarmes de sécurité automatisées} alertent immédiatement les deux informaticiens (e-mail + notification mobile/SMS) :
+\begin{enumerate}
+    \item \textbf{Connexion ou tentative sur le compte racine} (alerte critique immédiate --- toute activité root étant anormale).
+    \item \textbf{Modification des politiques IAM, création de clé d'accès permanente ou désactivation de MFA}.
+    \item \textbf{Échecs d'authentification répétés} ($\ge 10$ échecs MFA/SSO ou RDS en 5~min depuis une même IP/compte --- détection de force brute).
+    \item \textbf{Modification d'une règle de pare-feu / Security Group} ouvrant un port sensible (\texttt{0.0.0.0/0} sur 22, 3389, 1433 ou 3306).
+    \item \textbf{Pic anormal de requêtes WAF bloquées ou d'erreurs HTTP~401/403/5xx} ($> 200\text{ req/min}$ --- détection de scan, injection SQL ou attaque DDoS).
+    \item \textbf{Téléchargement massif ou modification de visibilité sur le Stockage Objet} (prévention d'exfiltration des fichiers clients ou d'exposition accidentelle d'un bucket).
+\end{enumerate}
+
+\section{Synthèse des mesures techniques de conformité Loi 09-08}
+En complément de la procédure administrative CNDP (déclaration préalable + formulaire \textbf{F118} détaillés au chapitre~3), les contrôles techniques suivants garantissent la sécurité exigée par la \textbf{loi 09-08} pour les 38\,000 comptes clients et les 60 employés :
+\begin{itemize}
+    \item \textbf{Confidentialité et cloisonnement} : bases MySQL et SQL Server confinées dans des sous-réseaux privés inaccessibles depuis Internet ; chiffrement systématique AES-256 et TLS~1.3 ; accès aux fichiers clients via URLs pré-signées à durée limitée (15~min).
+    \item \textbf{Contrôle d'accès et traçabilité} : authentification MFA obligatoire, principe du moindre privilège, accès en écriture journalisés et archivés 1~an.
+    \item \textbf{Intégrité et disponibilité} : sauvegardes chiffrées et répliquées Multi-AZ (prévention contre la perte accidentelle ou malveillante des données personnelles exigée par la loi).
+    \item \textbf{Minimisation et durée de conservation} : mise en place d'une purge ou anonymisation automatique des comptes clients B2C inactifs depuis plus de 3~ans et des fichiers clients obsolètes.
+\end{itemize}

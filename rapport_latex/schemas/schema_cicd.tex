@@ -1,0 +1,42 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{0D9488}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{greenok}{HTML}{15803D}
+\definecolor{warnred}{HTML}{DC2626}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\sffamily\scriptsize,
+    >=Stealth,
+    stage/.style={draw=navy, line width=0.9pt, rounded corners=4pt, fill=navy!5, align=center, minimum width=2.2cm, minimum height=1.35cm, inner sep=5pt},
+    gate/.style={draw=greenok, line width=0.9pt, rounded corners=4pt, fill=greenok!8, align=center, minimum width=2.2cm, minimum height=1.35cm, inner sep=5pt},
+    rb/.style={draw=warnred, line width=0.9pt, dashed, rounded corners=4pt, fill=warnred!6, align=center, minimum width=3.5cm, minimum height=0.85cm, inner sep=4pt}
+]
+\node[font=\sffamily\normalsize\bfseries, text=navy] at (6.5, 2.7)
+    {Chaîne CI/CD de la Boutique Web (Équipe de 2 informaticiens)};
+
+\node[stage] (git) at (0, 1.0) {\textbf{1. Dépôt Git}\\Push / PR\\(Revue de code)};
+\node[stage, right=0.55cm of git] (ci) {\textbf{2. Build \& Tests}\\Composer, PHPStan\\PHPUnit + Trivy};
+\node[stage, right=0.55cm of ci] (reg) {\textbf{3. Registre OCI}\\Image Docker\\tagguée \texttt{:sha}};
+\node[gate, right=0.55cm of reg] (stg) {\textbf{4. Staging (Test)}\\Déploiement auto\\Tests E2E / Fumée};
+\node[gate, right=0.55cm of stg] (prod) {\textbf{5. Production}\\Validation manuelle\\Rolling Update (0 downtime)};
+
+\draw[->, line width=1pt, draw=navy] (git) -- (ci);
+\draw[->, line width=1pt, draw=navy] (ci) -- (reg);
+\draw[->, line width=1pt, draw=teal] (reg) -- (stg);
+\draw[->, line width=1pt, draw=greenok] (stg) -- (prod);
+
+\node[rb] (rollback) at (10.5, -0.8) {\textbf{Rollback instantané (< 2 min)}\\Redéploiement du tag Docker \texttt{:sha-1} sain};
+\draw[->, line width=0.9pt, draw=warnred, dashed] (prod.south) |- node[pos=0.75, below, font=\sffamily\tiny, text=warnred] {Si alarme 5xx / Health Check KO} (rollback.east);
+\draw[->, line width=0.9pt, draw=warnred, dashed] (rollback.west) -| (reg.south);
+
+\end{tikzpicture}
+\end{document}

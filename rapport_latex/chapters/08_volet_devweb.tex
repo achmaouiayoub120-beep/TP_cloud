@@ -1,0 +1,128 @@
+\chapter{Volet Parcours Développement Web (\S\,4.2)}
+
+\section{Transformation Cloud-Native de la boutique (Twelve-Factor)}
+Aujourd'hui, la boutique PHP hébergée sur \texttt{SRV-WEB} ne peut pas tourner derrière un répartiteur de charge sur plusieurs instances parallèles pour quatre raisons structurelles : (1)~les sessions PHP sont stockées sur le disque local, (2)~les photos produits et fichiers clients sont enregistrés sur le disque du serveur, (3)~la configuration dépend de fichiers locaux et (4)~les secrets (BDD, clé PSP) résident en clair sur la machine. Le tableau~\ref{tab:twelve_factor} décrit la mise en conformité selon la méthodologie \textbf{Twelve-Factor App}.
+
+\begin{table}[htbp]
+\centering
+\caption{Adaptations Cloud-Native de la boutique selon les principes Twelve-Factor}
+\label{tab:twelve_factor}
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{4.0cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Facteur Twelve-Factor} & \color{white}\textbf{Blocage actuel (SRV-WEB)} & \color{white}\textbf{Changement à implémenter} \\
+\midrule
+\textbf{III. Config \& Secrets} & Paramètres de connexion BDD et clés API PSP codés en dur ou dans un fichier \texttt{config.php} sur le serveur. & Injecter toute configuration non sensible via \textbf{variables d'environnement} et récupérer les secrets (BDD, PSP) au démarrage depuis le \textbf{Coffre de Secrets}. \\
+\rowcolor{lightgraybg} \textbf{VI. Processus stateless} & Sessions PHP écrites dans \texttt{/var/lib/php/sessions} sur disque local (perte de panier si changement de serveur). & Externaliser le gestionnaire de sessions PHP vers \textbf{MySQL managé} (ou Redis léger) via \texttt{session\_set\_save\_handler} pour rendre les conteneurs strictement sans état. \\
+\textbf{IV. Services externes} & Uploads clients et photos produits enregistrés sur le système de fichiers local du serveur web. & Remplacer l'écriture locale par le SDK S3/Objet : envoi direct ou via backend vers le \textbf{Stockage Objet} servi par le \textbf{CDN}. \\
+\rowcolor{lightgraybg} \textbf{XI. Logs en flux} & Fichiers de logs rotatifs écrits sur le disque local (\texttt{/var/log/apache2/}). & Rediriger les logs applicatifs et PHP-FPM vers \texttt{stdout}/\texttt{stderr} afin qu'ils soient collectés automatiquement par l'agent de supervision cloud. \\
+\textbf{V. Build, Release, Run} & Mise en production manuelle (FTP/SSH) sur le serveur unique. & Séparer construction d'image Docker immuable, injection d'environnement et exécution via la chaîne \textbf{CI/CD}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conteneurisation et choix d'exécution}
+Le listing~\ref{lst:dockerfile} propose une première version optimisée du \texttt{Dockerfile} de la boutique PHP, s'appuyant sur une image officielle maintenue, l'activation d'OPcache pour les performances et l'exécution sous un utilisateur non-privilégié.
+
+\begin{lstlisting}[language=bash, caption={Première version du Dockerfile de la boutique en ligne MaisonNova}, label={lst:dockerfile}]
+# Image officielle PHP 8.3 avec Apache (maintenue et legere)
+FROM php:8.3-apache-bookworm
+
+# Installation des extensions PHP requises par la boutique et le stockage objet
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpng-dev libjpeg62-turbo-dev libwebp-dev libzip-dev unzip \
+ && docker-php-ext-configure gd --with-jpeg --with-webp \
+ && docker-php-ext-install -j$(nproc) pdo_mysql mysqli gd zip opcache \
+ && a2enmod rewrite headers \
+ && rm -rf /var/lib/apt/lists/*
+
+# Configuration PHP & OPcache orientee production
+RUN { \
+    echo 'opcache.enable=1'; \
+    echo 'opcache.memory_consumption=128'; \
+    echo 'opcache.validate_timestamps=0'; \
+    echo 'expose_php=Off'; \
+    echo 'display_errors=Off'; \
+    echo 'log_errors=On'; \
+    echo 'error_log=/dev/stderr'; \
+} > /usr/local/etc/php/conf.d/prod.ini
+
+# Port d'ecoute non privilegie (8080) et redirection logs Apache vers stdout/stderr
+RUN sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf \
+ && sed -i 's/:80/:8080/g' /etc/apache2/sites-available/000-default.conf \
+ && ln -sf /dev/stdout /var/log/apache2/access.log \
+ && ln -sf /dev/stderr /var/log/apache2/error.log
+
+WORKDIR /var/www/html
+COPY --chown=www-data:www-data . /var/www/html/
+
+# Execution sans privileges root
+USER www-data
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD curl -f http://localhost:8080/health.php || exit 1
+\end{lstlisting}
+
+\textbf{Choix de la plateforme d'exécution pour une équipe de deux informaticiens :}
+\begin{itemize}
+    \item \textit{Machines virtuelles (VMs) classiques} : nécessitent le patching OS manuel, la gestion des démons et le scriptage de déploiement.
+    \item \textit{Kubernetes (EKS/AKS/GKE)} : surdimensionné et contre-productif pour une PME (courbe d'apprentissage élevée, gestion des nœuds, Ingress, RBAC K8s, mises à jour de cluster difficiles à maintenir par deux personnes).
+    \item \textbf{Service de conteneurs managé (Retenu --- ex. ECS Fargate, Azure Container Apps ou Cloud Run)} : offre le meilleur équilibre : aucun serveur Linux à patcher, déploiement direct de l'image Docker, auto-scaling natif en 30~secondes lors des pics Ramadan/soldes et intégration directe avec le répartiteur ALB et le coffre de secrets.
+\end{itemize}
+
+\section{Serverless et découplage des traitements automatiques}
+Les trois anciens scripts cron de \texttt{SRV-WEB} sont refactorisés vers une architecture événementielle composée de \textbf{deux fonctions serverless} et d'une \textbf{file de messages persistante} (figure~\ref{fig:schema_serverless}), pour un coût inférieur à \textbf{5~USD/mois}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{assets/schema_serverless.pdf}
+\caption{Architecture serverless découplée des synchronisations Boutique $\leftrightarrow$ ERP}
+\label{fig:schema_serverless}
+\end{figure}
+
+\textbf{Rôle critique de la file de messages en cas de panne ou d'arrêt de l'ERP :}
+Dans l'ancienne architecture, un fichier CSV déposé la nuit pouvait être perdu, corrompu ou ignoré si \texttt{SRV-ERP} était redémarré ou en panne. Désormais, chaque commande validée sur la boutique publie un message JSON dans la \textbf{file de messages} (rétention jusqu'à 72~h). Si l'ERP ou SQL Server est indisponible (panne, maintenance ou arrêt nocturne), la fonction consommatrice \texttt{Integrator-Orders} détecte l'échec de connexion, laisse le message en sécurité dans la file et réessaie automatiquement avec \textit{backoff} exponentiel. Après un nombre maximal de tentatives (ex. 5), le message est isolé dans une \textbf{Dead-Letter Queue (DLQ)} qui déclenche immédiatement une alarme aux informaticiens : \textbf{aucune commande client n'est jamais perdue}.
+
+\section{Chaîne d'intégration et de déploiement continu (CI/CD)}
+La figure~\ref{fig:schema_cicd} et le pseudo-pipeline YAML (listing~\ref{lst:cicd}) décrivent la chaîne de livraison automatisée garantissant des mises en production fiables et un \textbf{retour arrière (rollback) en moins de 2~minutes}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{assets/schema_cicd.pdf}
+\caption{Chaîne CI/CD et procédure de rollback instantané}
+\label{fig:schema_cicd}
+\end{figure}
+
+\begin{lstlisting}[language=bash, caption={Pipeline CI/CD de la boutique (format pseudo-YAML type GitHub Actions)}, label={lst:cicd}]
+name: Boutique-CI-CD
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build_and_test:
+    steps:
+      - checkout_code
+      - run: composer install --no-dev --optimize-autoloader
+      - run: ./vendor/bin/phpstan analyse src/        # Analyse statique PHP
+      - run: ./vendor/bin/phpunit tests/              # Tests unitaires & panier
+      - build_docker: image=${REGISTRY}/boutique:${GITHUB_SHA}
+      - run: trivy image --exit-code 1 --severity CRITICAL ${IMAGE} # Scan CVE
+      - push_image_to_registry
+
+  deploy_staging:
+    needs: build_and_test
+    steps:
+      - deploy_managed_containers: env=staging, image=${IMAGE}
+      - run: ./tests/smoke_e2e.sh https://staging.maisonnova.ma
+
+  deploy_production:
+    needs: deploy_staging
+    environment: production_manual_approval # Validation manuelle par le Resp. IT
+    steps:
+      - deploy_rolling_update: env=prod, image=${IMAGE}, min_healthy=100%
+      - wait_healthcheck: timeout=120s
+      - on_failure: rollback_to_previous_healthy_tag # Retour arriere < 2 min
+\end{lstlisting}

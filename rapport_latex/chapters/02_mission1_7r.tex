@@ -1,0 +1,63 @@
+\chapter{Inventaire et stratégies « 7 R » (Mission 1)}
+
+\section{Méthodologie d'arbitrage adaptée à une PME}
+Le cadre des \textbf{« 7 R »} (Retirer, Conserver, Réhéberger, Relocaliser, Re-plateformer, Racheter, Refactoriser) permet d'aligner la modernisation de chaque brique applicative sur sa valeur métier, ses contraintes techniques (licences, personnalisations) et la capacité d'exploitation de l'équipe informatique (deux personnes).
+
+\begin{tcolorbox}[academicbox, title={Décision structurante : Pourquoi ne pas passer à l'ERP SaaS dès la Phase 1 ?}]
+L'éditeur propose une version SaaS de l'ERP à \textbf{110~MAD/utilisateur/mois} ($4\,950\text{ MAD/mois}$ pour 45 utilisateurs). Toutefois, le dossier précise que \textbf{le module sur mesure des « prix professionnels » n'existe pas dans cette offre SaaS} et que seule «~une partie de ces règles pourrait être refaite avec les réglages du logiciel~». Les ventes B2B représentant \textbf{70\,\% du chiffre d'affaires}, un passage précipité en SaaS risquerait de paralyser la facturation professionnelle. Nous retenons donc un \textbf{Réhébergement (Rehost) en Phase~1} avec accès RDS/RemoteApp pour sécuriser l'activité, tout en recommandant une \textbf{étude de paramétrage SaaS en Phase~2} (horizon 12--18~mois) pour réaliser ensuite plus de $210\,000\text{ MAD/an}$ d'économies.
+\end{tcolorbox}
+
+\section{Matrice complète des stratégies « 7 R »}
+Le tableau~\ref{tab:7r_matrix} suit le modèle exigé en annexe~A.1 de l'énoncé et couvre toutes les applications, traitements et services d'infrastructure.
+
+\begin{table}[htbp]
+\centering
+\caption{Inventaire applicatif et stratégies « 7 R » retenues (Modèle Annexe A.1)}
+\label{tab:7r_matrix}
+\small
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.2cm} L{3.4cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Application / Service} & \color{white}\textbf{Stratégie} & \color{white}\textbf{Cible dans le Cloud} & \color{white}\textbf{Justification} \\
+\midrule
+\textbf{Application de devis} (\texttt{VM DEVIS}) & \textbf{Retirer} (\textit{Retire}) & Décommissionnement complet (basculé vers ERP) & Doublon fonctionnel total depuis 2023 avec le module de devis de l'ERP ; utilisé par 2 commerciaux seulement. Supprime coûts de licence, RAM et sauvegarde. \\
+\rowcolor{lightgraybg} \textbf{Messagerie} (60 boîtes, 450 Go) & \textbf{Racheter} (\textit{Repurchase}) & Suite bureautique \& messagerie SaaS (formule base) & La version locale ne reçoit plus de correctifs de sécurité. Le SaaS élimine toute administration de serveur mail, garantit MFA/antispam et haute disponibilité native. \\
+\textbf{Fichiers partagés} (1,2 To, $+20\,\%$/an) & \textbf{Racheter} (\textit{Repurchase}) & Stockage collaboratif inclus dans la suite SaaS & Remplace la VM de fichiers tout en conservant les droits par groupes d'annuaire, avec accès sécurisé depuis Casablanca et Settat et corbeille/versioning natifs. \\
+\rowcolor{lightgraybg} \textbf{Annuaire AD, DNS, DHCP, Impression} & \textbf{Re-plateformer} + \textbf{Conserver} & IdP Cloud (SaaS) + services LAN sur pare-feu locaux & L'annuaire d'identités migre vers le Cloud (SSO/MFA). Le DHCP, le cache DNS et l'impression restent localement sur les pare-feu/réseau afin que les sites fonctionnent même si Internet coupe. \\
+\textbf{ERP + SQL Server} (180 Go, 45 users) & \textbf{Réhéberger} (\textit{Rehost}) & VM Win 8 vCPU/32 Go (SQL inclus) + VM RDS 4 vCPU & Préserve le module critique «~prix professionnels~» (70\,\% du CA B2B). L'ajout du serveur RDS/RemoteApp supprime les lenteurs SQL de Settat sur le VPN ; licence SQL incluse car 2018 sans SA. \\
+\rowcolor{lightgraybg} \textbf{Boutique en ligne} (PHP + MySQL 15 Go) & \textbf{Re-plateformer} (\textit{Replatform}) & Auto-scaling Linux (2--4 VMs/conteneurs) + MySQL Multi-AZ + Objet + CDN & L'OS Linux actuel est obsolète et le CPU sature à 100\,\% en pic. Le passage en MySQL managé Multi-AZ et l'externalisation des médias sur stockage objet/CDN garantissent le SLA 99,9\,\% sans réécriture complète du code PHP. \\
+\textbf{Traitements auto} (stocks, CSV nuit, mail) & \textbf{Refactoriser} (\textit{Refactor léger}) & Fonctions Serverless + File de messages managées & Remplace les scripts cron fragiles et le dépôt CSV sur dossier partagé par une file résiliente (zéro perte si l'ERP est arrêté ou en maintenance nocturne) pour un coût $< 5\text{ USD/mois}$. \\
+\rowcolor{lightgraybg} \textbf{Sauvegardes} (USB 8 To sur site) & \textbf{Re-plateformer} (\textit{Replatform}) & Backups managés DB + Snapshots + Stockage Archivage & Applique la règle 3-2-1 hors site, automatise les copies quotidiennes (RPO $\le 1$--$24\text{ h}$) et permet des tests de restauration trimestriels automatisés. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Devenir de toutes les fonctions portées par les serveurs existants}
+Afin de vérifier qu'aucune fonction technique n'est oubliée lors de la décommission des trois serveurs physiques, le tableau~\ref{tab:devenir_serveurs} trace la destination exacte de chaque rôle système.
+
+\begin{table}[htbp]
+\centering
+\caption{Traçabilité complète du devenir des fonctions de chaque serveur physique}
+\label{tab:devenir_serveurs}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{L{2.8cm} L{4.2cm} Y}
+\toprule
+\rowcolor{navy} \color{white}\textbf{Serveur source} & \color{white}\textbf{Fonction actuelle} & \color{white}\textbf{Destination et prise en charge cible} \\
+\midrule
+\multirow{5}{*}{\textbf{SRV-VIRT}} & Contrôleur de domaine AD & Remplacé par l'Annuaire Cloud IdP (SSO, MFA, gestion des groupes) intégré à la suite SaaS. \\
+ & DNS interne & Résolution cloud gérée par la Zone DNS privée du VPC + relai DNS local sur les pare-feu de site. \\
+ & DHCP du siège & Transféré au pare-feu local du siège (Casablanca) avec baux réservés pour les imprimantes/bornes. \\
+ & Serveur d'impression & Impression directe TCP/IP ou via pilote universel géré par GPO/MDM léger ou pare-feu/NAS local. \\
+ & Fichiers, Messagerie, Devis & Fichiers et Messagerie vers Suite SaaS ; Devis retiré (absorbé par l'ERP). \\
+\midrule
+\rowcolor{lightgraybg} \multirow{2}{*}{\textbf{SRV-ERP}} & Base SQL Server 180 Go & Migrée vers VM Windows 8 vCPU / 32 Go avec licence SQL Server Standard incluse (sans réutiliser 2018). \\
+\rowcolor{lightgraybg}  & Application ERP & Installée sur la VM ERP et publiée aux 45 utilisateurs via le serveur RDS/RemoteApp (4 vCPU / 16 Go). \\
+\midrule
+\multirow{4}{*}{\textbf{SRV-WEB}} & Serveur Web PHP & Re-plateformé sur 2 à 4 instances Linux managées (Auto-Scaling) derrière ALB + CDN. \\
+ & Base MySQL (15 Go) & Migrée vers service MySQL Managé Multi-AZ (2 vCPU / 8 Go) avec réplication synchrone. \\
+ & Photos et fichiers (60 Go) & Transférés vers le Stockage Objet Standard et diffusés via le CDN (80\,\% de délestage trafic). \\
+ & Scripts automatiques (Cron) & Transformés en fonctions Serverless déclenchées par minuterie (30 min) et file de messages. \\
+\bottomrule
+\end{tabularx}
+\end{table}

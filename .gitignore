@@ -1,0 +1,15 @@
+# Fichiers temporaires de compilation LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+rapport_latex/main.pdf
+~$*.xlsx
